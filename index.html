@@ -148,6 +148,15 @@ main>section+section{border-top:1px solid var(--rule)}
 .key .go{margin-top:12px}
 
 .extra h3{margin:0 0 8px;font-family:var(--font-read);font-synthesis:none;font-weight:400;font-size:1.125rem}
+.video h3{margin:0 0 12px;font-family:var(--font-read);font-synthesis:none;font-weight:400;font-size:1.125rem}
+.video-frame{position:relative;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:var(--leaf-wash)}
+.video-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.video-play{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;border:0;background:transparent;color:var(--leaf);font:inherit;cursor:pointer}
+.video-play svg{width:52px;height:52px}
+.video-play b{font-size:.9375rem;font-weight:600}
+.video-play small{font-size:.75rem;color:var(--ink-soft)}
+.video-credit{margin:10px 0 0;font-size:.8125rem;line-height:1.65;color:var(--ink-soft);word-break:keep-all}
+.video-credit a{color:var(--leaf);text-underline-offset:3px}
 .extra .src{margin-top:12px;font-size:.8125rem;line-height:1.7;color:var(--ink-soft)}
 .extra .src a{color:inherit;text-underline-offset:3px}
 
@@ -288,6 +297,7 @@ main>section+section{border-top:1px solid var(--rule)}
     <p>시안입니다. 2027년 1월부터 5월까지의 날짜만 넘겨 볼 수 있습니다. 가이드와 읽을거리는 목회자 검토 전의 초안입니다.</p>
     <p>나눔과 질문, 읽음 기록은 카카오로 로그인하고 교인 등록을 한 사람끼리만 보입니다.</p>
     <p>앱 안의 본문은 현대인의 성경입니다. Biblica의 허락을 받아 YouVersion Platform을 통해 싣고, 장마다 저작권 표시를 함께 보여 줍니다.</p>
+    <p>앱 안의 영상은 <a href="https://bibleproject.com/ko/" target="_blank" rel="noopener">바이블프로젝트(BibleProject)</a>가 만든 것으로, 바이블프로젝트 한국어 유튜브 채널의 영상을 그대로 연결해 보여 줍니다.</p>
     <p>이 화면에는 리디주식회사에서 제공한 리디바탕 글꼴과 Pretendard 글꼴이 사용되어 있습니다.</p>
   </footer>
   <div class="dock" id="dock" hidden>
@@ -871,6 +881,7 @@ main>section+section{border-top:1px solid var(--rule)}
     p.appendChild(el('p', null, '모으는 정보: 카카오 회원번호와 닉네임, 프로필 사진 주소, 카카오계정 이메일(로그인 때 동의한 경우만), 교회에서 부르는 이름, 남긴 나눔·질문·답글, 읽음 표시'));
     p.appendChild(el('p', null, '쓰는 곳: 진실한숲교회 통독 나눔. 이름과 글은 등록한 교인끼리만 보이고, 읽음 표시는 날마다 몇 명이 읽었는지 숫자로만 보입니다.'));
     p.appendChild(el('p', null, '보관: 교회가 쓰는 Supabase 서울 지역 서버에 두고, 내 정보에서 탈퇴하면 바로 모두 지워집니다.'));
+    p.appendChild(el('p', null, '영상: 바이블프로젝트 영상은 "영상 보기"를 누를 때만 유튜브 개인정보 보호 모드(youtube-nocookie.com)로 불러오며, 재생하는 동안에는 유튜브의 정책이 적용됩니다.'));
     return p;
   }
   function joinForm(onDone) {
@@ -1431,6 +1442,46 @@ main>section+section{border-top:1px solid var(--rule)}
     return s;
   }
 
+  /* ---------- BibleProject videos ----------
+     Embedded only (youtube-nocookie), never stored or edited. The player loads only when tapped,
+     and the BibleProject credit with a link to bibleproject.com sits right under each video. */
+  var VIDEO_LABEL = { overview: '이 책을 시작하며', theme: '함께 볼 영상', advent: '대림절 영상' };
+  var PLAY_ICON = '<svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="25" fill="currentColor"/><path d="M21 16.5v19l15-9.5z" fill="var(--surface)"/></svg>';
+  function videosOf(day, kind) {
+    return (day.videos || []).filter(function (v) { return v.kind === kind; });
+  }
+  function videoBox(v) {
+    var s = section('video', VIDEO_LABEL[v.kind] || '함께 볼 영상');
+    s.appendChild(el('h3', null, v.title));
+    var frame = el('div', 'video-frame');
+    var b = el('button', 'video-play'); b.type = 'button';
+    b.innerHTML = PLAY_ICON;
+    b.appendChild(el('b', null, '영상 보기'));
+    b.appendChild(el('small', null, '누르면 유튜브에서 재생됩니다'));
+    b.setAttribute('aria-label', v.title + ' 영상 보기, 유튜브에서 재생');
+    b.addEventListener('click', function () {
+      var f = document.createElement('iframe');
+      f.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(v.id) + '?autoplay=1&rel=0';
+      f.title = v.title + ' (바이블프로젝트)';
+      f.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
+      f.setAttribute('allowfullscreen', '');
+      f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+      frame.textContent = ''; frame.appendChild(f);
+    });
+    frame.appendChild(b);
+    s.appendChild(frame);
+    var ko = el('p', 'video-credit', '바이블프로젝트(BibleProject)가 만든 영상입니다. 이 영상의 저작자이자 소유자는 바이블프로젝트이며, 더 많은 자료는 ');
+    ko.appendChild(link('bibleproject.com', 'https://bibleproject.com/ko/'));
+    ko.appendChild(document.createTextNode('에서 볼 수 있습니다.'));
+    s.appendChild(ko);
+    var en = el('p', 'video-credit', 'BibleProject is the author and owner of this content. To find more BibleProject resources, visit ');
+    en.lang = 'en';
+    en.appendChild(link('bibleproject.com', 'https://bibleproject.com/'));
+    en.appendChild(document.createTextNode('.'));
+    s.appendChild(en);
+    return s;
+  }
+
   function renderReading(day) {
     var main = document.getElementById('main');
     main.textContent = '';
@@ -1447,6 +1498,7 @@ main>section+section{border-top:1px solid var(--rule)}
     var tog = el('p', 'together'); tog.id = 'together'; tog.setAttribute('aria-live', 'polite');
     hero.appendChild(tog);
     main.appendChild(hero);
+    videosOf(day, 'overview').forEach(function (v) { main.appendChild(videoBox(v)); });
 
     var g = el('section', 'guide');
     g.appendChild(el('h2', null, day.title));
@@ -1514,6 +1566,7 @@ main>section+section{border-top:1px solid var(--rule)}
     var q = section('ask', '묵상 질문');
     var qb = el('div', 'read'); qb.appendChild(el('p', null, day.question)); q.appendChild(qb);
     main.appendChild(q);
+    videosOf(day, 'theme').forEach(function (v) { main.appendChild(videoBox(v)); });
 
     if (day.extra) {
       var x = el('section', 'extra');
@@ -1557,6 +1610,8 @@ main>section+section{border-top:1px solid var(--rule)}
     body.appendChild(el('p', null, '예배에서 만나요. 밀린 날이 있어도 괜찮습니다. 내일은 내일의 본문으로 함께 읽습니다.'));
     g.appendChild(body);
     main.appendChild(g);
+    var sun = byDate[current];
+    if (sun) { videosOf(sun, 'advent').forEach(function (v) { main.appendChild(videoBox(v)); }); }
 
     var wk = section('rest', '이번 주에 읽은 본문');
     var ul = el('ul', 'rest-list');
