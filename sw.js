@@ -67,7 +67,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(cacheFirst(req));
 });
 
-// 새 질문 알림(웹 푸시). push 함수가 보낸 제목, 내용, 열 주소를 그대로 보여 준다.
+// 나눔과 질문 알림(웹 푸시). push 함수가 보낸 제목, 내용, 열 주소를 그대로 보여 준다.
 self.addEventListener('push', (event) => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch (e) { d = { body: event.data ? event.data.text() : '' }; }
@@ -79,7 +79,7 @@ self.addEventListener('push', (event) => {
   }));
 });
 
-// 알림을 누르면: 열려 있는 앱이 있으면 그 화면에서 질문을 열고, 없으면 새로 연다.
+// 알림을 누르면: 열려 있는 앱이 있으면 그 화면에서 그 글을 열고, 없으면 새로 연다.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const url = new URL((event.notification.data && event.notification.data.url) || './', self.registration.scope).href;

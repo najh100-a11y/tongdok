@@ -153,6 +153,15 @@ main>section+section{border-top:1px solid var(--rule)}
 .attach b{display:block;font-size:.8125rem;font-weight:600;color:var(--leaf);font-variant-numeric:tabular-nums}
 .attach .vt{margin:4px 0 0;font-family:var(--font-read);font-size:.875rem;line-height:1.7;color:var(--ink);word-break:keep-all;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .posts li.post .vref{display:inline-flex;align-items:center;min-height:28px;margin:2px 0 6px;padding:0 10px;border:1px solid var(--leaf);border-radius:999px;background:none;font-size:.8125rem;font-weight:600;color:var(--leaf);text-decoration:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+.push-kinds{margin:12px 0 6px}
+.push-kinds .check{margin:0 0 8px}
+.push-ask{margin:0 0 16px;padding:14px 16px;border:1px solid var(--rule);border-radius:14px;background:var(--surface)}
+.push-ask p{margin:0;font-size:.9375rem;line-height:1.6;word-break:keep-all}
+.push-ask .row2{display:flex;gap:8px;margin-top:12px}
+.push-ask .row2 .btn{flex:1}
+.push-ask .btn.solid,.acct-actions .btn.solid{background:var(--leaf);color:var(--on-leaf)}
+.push-ask .msg:empty{display:none}
+.push-ask .note-line{font-size:.875rem;color:var(--ink-soft)}
 .q-item .q-verse{display:block;margin-top:2px;font-size:.8125rem;font-weight:600;color:var(--leaf)}
 .next-ch{width:100%;min-height:48px;margin-top:20px;border:1px solid var(--rule);border-radius:14px;background:var(--surface);font-size:.9375rem;font-weight:600;color:var(--leaf)}
 .attrib{margin-top:24px;padding-top:14px;border-top:1px solid var(--rule);font-size:.75rem;line-height:1.7;color:var(--ink-soft)}
@@ -340,7 +349,7 @@ main>section+section{border-top:1px solid var(--rule)}
   // 본문은 Supabase 함수(passage)를 거쳐 한 장씩 받아 온다. 아래 키는 공개용(publishable) 키다.
   var FN_URL = 'https://khxwbstnhiimwcdchtjy.supabase.co/functions/v1/passage';
   var FN_KEY = 'sb_publishable_guI7qU59guL54deM5ukSTQ_NNkQX8hZ';
-  // 새 질문 알림(웹 푸시). 관리자 기기만 등록한다.
+  // 나눔과 질문 알림(웹 푸시). 알림을 켠 교인의 기기로 보낸다.
   var PUSH_URL = 'https://khxwbstnhiimwcdchtjy.supabase.co/functions/v1/push';
   var BIBLICA_URL = 'https://www.biblica.com/';
   var LINK_VERSIONS = [
@@ -1397,6 +1406,7 @@ main>section+section{border-top:1px solid var(--rule)}
     });
     s1.appendChild(nf);
     main.appendChild(s1);
+    main.appendChild(pushSettings());
 
     var s2 = section('write', '계정');
     var row = el('div', 'acct-actions');
@@ -1420,7 +1430,6 @@ main>section+section{border-top:1px solid var(--rule)}
   }
   function renderAdmin(main) {
     main.appendChild(questionBoard());
-    main.appendChild(pushSettings());
     var s3 = section('write', '교회 코드 바꾸기');
     var cf = el('form');
     var fl = el('div', 'field'), lb = el('label', 'sr', '새 교회 코드'), inp = el('input');
@@ -1538,25 +1547,71 @@ main>section+section{border-top:1px solid var(--rule)}
   function currentSub() {
     return navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); });
   }
+  function pushFailText(e) {
+    return e && e.message === 'perm'
+      ? '알림을 허용하지 않아 켜지 못했습니다. 휴대폰 설정에서 이 앱의 알림을 허용한 뒤 다시 눌러 주세요.'
+      : '알림을 켜지 못했습니다. 잠시 뒤 다시 시도해 주세요.';
+  }
+  function pushUnsupportedText() {
+    return ENV.ios && !standalone()
+      ? '아이폰과 아이패드는 이 앱을 홈 화면에 추가한 뒤, 홈 화면의 앱을 열어 알림을 켤 수 있습니다(iOS 16.4 이상).'
+      : (ENV.kakao ? '카카오톡 안에서 연 화면에서는 알림을 켤 수 없습니다. 휴대폰의 기본 브라우저나 홈 화면의 앱에서 열어 주세요.'
+        : '이 브라우저에서는 알림을 켤 수 없습니다. 휴대폰의 크롬이나 홈 화면의 앱에서 열어 주세요.');
+  }
+  // 이 기기의 알림 상태 { on, share, question }
+  function pushState() {
+    if (!pushSupported()) { return Promise.resolve({ on: false }); }
+    return currentSub().then(function (sub) {
+      if (!sub) { return { on: false }; }
+      return sb.rpc('my_push', { p_endpoint: sub.endpoint }).then(function (r) {
+        return !r.error && r.data && r.data.on ? r.data : { on: false };
+      });
+    }).catch(function () { return { on: false }; });
+  }
+  function savePush(sub, share, question) {
+    var j = sub.toJSON();
+    return sb.rpc('save_my_push', {
+      p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_share: !!share, p_question: !!question
+    }).then(function (r) { if (r.error || !(r.data && r.data.ok)) { throw new Error('save'); } });
+  }
+  // 알림 허락을 묻고 이 기기를 등록한다. 버튼을 누른 그 자리에서 불러야 허락 창이 뜬다.
+  function enablePush(share, question) {
+    var asked;
+    try { asked = Notification.requestPermission(); } catch (e) { asked = null; }
+    return Promise.resolve(asked).then(function (perm) {
+      if ((perm || Notification.permission) !== 'granted') { throw new Error('perm'); }
+      return Promise.all([navigator.serviceWorker.ready, pushKey()]);
+    }).then(function (a) {
+      return a[0].pushManager.getSubscription().then(function (old) {
+        return old || a[0].pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlBytes(a[1]) });
+      });
+    }).then(function (sub) { return savePush(sub, share, question); });
+  }
+
+  // 내 정보: 나눔과 질문 알림 (교인 누구나)
   function pushSettings() {
-    var s = section('write', '새 질문 알림');
-    var lead = el('p', 'hint', '교인이 질문을 남기면 이 기기로 알림이 옵니다. 알림을 누르면 그 질문이 있는 날로 바로 갑니다. 비용은 들지 않습니다.');
+    var s = section('write', '나눔과 질문 알림');
+    var lead = el('p', 'hint', '교인이 나눔이나 질문을 남기면 이 기기로 알림이 옵니다. 알림을 누르면 그 글이 있는 날로 바로 갑니다. 내가 쓴 글은 알림이 오지 않고, 비용은 들지 않습니다.');
     lead.style.marginTop = '0';
     s.appendChild(lead);
     var msg = el('p', 'msg'); msg.setAttribute('role', 'status');
     if (!pushSupported()) {
-      msg.textContent = ENV.ios && !standalone()
-        ? '아이폰과 아이패드는 이 앱을 홈 화면에 추가한 뒤, 홈 화면의 앱을 열어 여기서 알림을 켤 수 있습니다(iOS 16.4 이상).'
-        : (ENV.kakao ? '카카오톡 안에서 연 화면에서는 알림을 켤 수 없습니다. 휴대폰의 기본 브라우저나 홈 화면의 앱에서 열어 주세요.'
-          : '이 브라우저에서는 알림을 켤 수 없습니다. 휴대폰의 크롬이나 홈 화면의 앱에서 열어 주세요.');
+      msg.textContent = pushUnsupportedText();
       s.appendChild(msg);
       return s;
     }
+    var kinds = el('div', 'push-kinds');
+    function box(text) {
+      var lb = el('label', 'check'), cb = el('input'); cb.type = 'checkbox'; cb.checked = true;
+      lb.appendChild(cb); lb.appendChild(el('span', null, text)); kinds.appendChild(lb);
+      return cb;
+    }
+    var cbShare = box('나눔 알림 받기'), cbQuestion = box('질문 알림 받기');
     var row = el('div', 'acct-actions');
     var onBtn = el('button', 'btn'); onBtn.type = 'button';
     var testBtn = el('button', 'btn', '시험 알림 보내기'); testBtn.type = 'button';
     row.appendChild(onBtn); row.appendChild(testBtn);
-    s.appendChild(row); s.appendChild(msg);
+    s.appendChild(kinds); s.appendChild(row); s.appendChild(msg);
     var on = false;
     function draw() {
       onBtn.textContent = on ? '이 기기 알림 끄기' : '이 기기에서 알림 받기';
@@ -1565,15 +1620,28 @@ main>section+section{border-top:1px solid var(--rule)}
     }
     function say(text, ok) { msg.className = ok ? 'msg ok' : 'msg'; msg.textContent = text; }
     onBtn.disabled = true; testBtn.hidden = true; onBtn.textContent = '확인하는 중';
-    currentSub().then(function (sub) {
-      if (!sub) { return false; }
-      return sb.rpc('my_push_on', { p_endpoint: sub.endpoint }).then(function (r) { return !r.error && r.data === true; });
-    }).catch(function () { return false; }).then(function (v) {
-      on = !!v; draw();
+    pushState().then(function (st) {
+      on = !!st.on;
+      if (on) { cbShare.checked = st.share !== false; cbQuestion.checked = st.question !== false; }
+      draw();
       if (!on && Notification.permission === 'denied') {
         say('이 기기에서 이 앱의 알림이 꺼져 있습니다. 휴대폰 설정에서 알림을 허용한 뒤 다시 눌러 주세요.');
       }
     });
+    function changeKinds() {
+      if (!on) { return; }
+      say('');
+      currentSub().then(function (sub) {
+        if (!sub) { throw new Error('nosub'); }
+        return savePush(sub, cbShare.checked, cbQuestion.checked);
+      }).then(function () {
+        say(!cbShare.checked && !cbQuestion.checked
+          ? '나눔과 질문 알림을 모두 껐습니다. 이 기기로는 알림이 오지 않습니다.'
+          : '받을 알림을 바꾸었습니다.', true);
+      }).catch(function () { say('바꾸지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); });
+    }
+    cbShare.addEventListener('change', changeKinds);
+    cbQuestion.addEventListener('change', changeKinds);
     onBtn.addEventListener('click', function () {
       onBtn.disabled = true; say('');
       if (on) {
@@ -1584,27 +1652,10 @@ main>section+section{border-top:1px solid var(--rule)}
           .catch(function () { draw(); say('알림을 끄지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); });
         return;
       }
-      var asked;
-      try { asked = Notification.requestPermission(); } catch (e) { asked = null; }
-      Promise.resolve(asked).then(function (perm) {
-        if ((perm || Notification.permission) !== 'granted') { throw new Error('perm'); }
-        return Promise.all([navigator.serviceWorker.ready, pushKey()]);
-      }).then(function (a) {
-        return a[0].pushManager.getSubscription().then(function (old) {
-          return old || a[0].pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlBytes(a[1]) });
-        });
-      }).then(function (sub) {
-        var j = sub.toJSON();
-        return sb.rpc('admin_save_push', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
-      }).then(function (r) {
-        if (r.error || !(r.data && r.data.ok)) { throw new Error('save'); }
-        on = true; draw(); say('이 기기에서 새 질문 알림을 받습니다. 시험 알림으로 한 번 확인해 보세요.', true);
-      }).catch(function (e) {
-        draw();
-        say(e && e.message === 'perm'
-          ? '알림을 허용하지 않아 켜지 못했습니다. 휴대폰 설정에서 이 앱의 알림을 허용한 뒤 다시 눌러 주세요.'
-          : '알림을 켜지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
-      });
+      enablePush(cbShare.checked, cbQuestion.checked).then(function () {
+        on = true; mem.pushAsked = true; save(); draw();
+        say('이 기기에서 나눔과 질문 알림을 받습니다. 시험 알림으로 한 번 확인해 보세요.', true);
+      }).catch(function (e) { draw(); say(pushFailText(e)); });
     });
     testBtn.addEventListener('click', function () {
       testBtn.disabled = true; say('');
@@ -1623,6 +1674,38 @@ main>section+section{border-top:1px solid var(--rule)}
       }).catch(function () { testBtn.disabled = false; say('시험 알림을 보내지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); });
     });
     return s;
+  }
+
+  // 읽는 화면: 알림을 아직 켜지 않은 교인에게 한 번만 권한다
+  function pushInvite(sec) {
+    if (!pushSupported() || mem.pushAsked) { return; }
+    if (Notification.permission === 'denied') { return; }
+    var day = current;
+    pushState().then(function (st) {
+      if (st.on || day !== current || !sec.isConnected) { return; }
+      var card = el('div', 'push-ask'); card.id = 'pushAsk';
+      var p = el('p', null, '교인들이 나눔이나 질문을 남기면 알림으로 받아 보시겠어요?');
+      var row = el('div', 'row2');
+      var yes = el('button', 'btn solid', '알림 켜기'); yes.type = 'button';
+      var no = el('button', 'btn', '괜찮아요'); no.type = 'button';
+      var msg = el('p', 'msg'); msg.setAttribute('role', 'status');
+      row.appendChild(yes); row.appendChild(no);
+      card.appendChild(p); card.appendChild(row); card.appendChild(msg);
+      var label = sec.querySelector('h2');
+      sec.insertBefore(card, label ? label.nextSibling : sec.firstChild);
+      function done(text) {
+        mem.pushAsked = true; save();
+        card.textContent = '';
+        card.appendChild(el('p', 'note-line', text));
+      }
+      yes.addEventListener('click', function () {
+        yes.disabled = true; no.disabled = true; msg.textContent = '';
+        enablePush(true, true).then(function () {
+          done('알림을 켰습니다. 받을 알림은 오른쪽 위 내 정보에서 고를 수 있습니다.');
+        }).catch(function (e) { yes.disabled = false; no.disabled = false; msg.textContent = pushFailText(e); });
+      });
+      no.addEventListener('click', function () { done('알림은 오른쪽 위 내 정보에서 언제든 켤 수 있습니다.'); });
+    });
   }
 
   /* ---------- BibleProject videos ----------
@@ -1766,7 +1849,9 @@ main>section+section{border-top:1px solid var(--rule)}
     }
 
     if (isMember()) {
-      main.appendChild(postArea('share', '한 줄 나눔', '오늘 읽으며 마음에 남은 것을 적어 주세요', '나눔 남기기'));
+      var shareSec = postArea('share', '한 줄 나눔', '오늘 읽으며 마음에 남은 것을 적어 주세요', '나눔 남기기');
+      main.appendChild(shareSec);
+      pushInvite(shareSec);
       main.appendChild(postArea('question', '궁금한 것 묻기', '본문을 읽다가 궁금한 점을 적어 주세요', '질문 남기기'));
       refreshPosts();
       showTogether();
