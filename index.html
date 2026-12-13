@@ -252,7 +252,6 @@ main>section+section{border-top:1px solid var(--rule)}
 .draft .d-acts .btn.solid{background:var(--leaf);color:var(--on-leaf)}
 .draft .d-done{margin:0;font-size:.875rem;color:var(--leaf)}
 .d-count{margin:0 0 12px;font-size:.875rem;font-weight:600;color:var(--leaf);word-break:keep-all}
-.reply .ai-mark{margin:4px 0 0;font-size:.75rem;color:var(--ink-soft)}
 .posts li.post.focus{border-color:var(--leaf);box-shadow:0 0 0 1px var(--leaf)}
 .member-list{list-style:none;margin:0;padding:0}
 .member-list li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--rule)}
@@ -1165,7 +1164,7 @@ main>section+section{border-top:1px solid var(--rule)}
   }
   function loadPosts(day) {
     return sb.from('posts')
-      .select('id,user_id,kind,body,verse,created_at,members(name),replies(id,user_id,body,from_draft,created_at,members(name))')
+      .select('id,user_id,kind,body,verse,created_at,members(name),replies(id,user_id,body,created_at,members(name))')
       .eq('day', day).order('created_at', { ascending: true })
       .then(function (r) { if (r.error) { throw r.error; } return r.data || []; });
   }
@@ -1236,7 +1235,6 @@ main>section+section{border-top:1px solid var(--rule)}
         rm.appendChild(el('span', null, timeOf(r.created_at)));
         ri.appendChild(rm);
         ri.appendChild(el('p', null, r.body));
-        if (r.from_draft) { ri.appendChild(el('p', 'ai-mark', 'Claude가 쓴 초안을 확인해 올린 답글입니다.')); }
         if (r.user_id === myId() || isAdmin()) {
           var rd = el('button', 'del'); rd.type = 'button';
           twoStepDelete(rd, '지우기', function () {
