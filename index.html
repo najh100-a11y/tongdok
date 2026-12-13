@@ -243,6 +243,16 @@ main>section+section{border-top:1px solid var(--rule)}
 .q-item .q-body{font-size:.9375rem;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .q-item .q-state{font-size:.75rem;color:var(--ink-soft)}
 .q-item .q-state.wait{color:#A1422F;font-weight:600}
+.draft{margin:6px 0 0;padding:12px 14px 14px;border:1px dashed var(--leaf);border-radius:12px;background:var(--leaf-wash)}
+.draft .d-head{margin:0 0 6px;font-size:.8125rem;font-weight:600;color:var(--leaf)}
+.draft .d-note{margin:0 0 8px;padding:8px 10px;border-radius:8px;background:var(--surface);font-size:.8125rem;line-height:1.6;color:#A1422F;word-break:keep-all;white-space:pre-wrap}
+.draft textarea{width:100%;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-size:.9375rem;line-height:1.65;resize:vertical}
+.draft .d-acts{display:flex;gap:8px;margin-top:8px}
+.draft .d-acts .btn{flex:1}
+.draft .d-acts .btn.solid{background:var(--leaf);color:var(--on-leaf)}
+.draft .d-done{margin:0;font-size:.875rem;color:var(--leaf)}
+.d-count{margin:0 0 12px;font-size:.875rem;font-weight:600;color:var(--leaf);word-break:keep-all}
+.reply .ai-mark{margin:4px 0 0;font-size:.75rem;color:var(--ink-soft)}
 .posts li.post.focus{border-color:var(--leaf);box-shadow:0 0 0 1px var(--leaf)}
 .member-list{list-style:none;margin:0;padding:0}
 .member-list li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--rule)}
@@ -1155,7 +1165,7 @@ main>section+section{border-top:1px solid var(--rule)}
   }
   function loadPosts(day) {
     return sb.from('posts')
-      .select('id,user_id,kind,body,verse,created_at,members(name),replies(id,user_id,body,created_at,members(name))')
+      .select('id,user_id,kind,body,verse,created_at,members(name),replies(id,user_id,body,from_draft,created_at,members(name))')
       .eq('day', day).order('created_at', { ascending: true })
       .then(function (r) { if (r.error) { throw r.error; } return r.data || []; });
   }
@@ -1226,6 +1236,7 @@ main>section+section{border-top:1px solid var(--rule)}
         rm.appendChild(el('span', null, timeOf(r.created_at)));
         ri.appendChild(rm);
         ri.appendChild(el('p', null, r.body));
+        if (r.from_draft) { ri.appendChild(el('p', 'ai-mark', 'Claude가 쓴 초안을 확인해 올린 답글입니다.')); }
         if (r.user_id === myId() || isAdmin()) {
           var rd = el('button', 'del'); rd.type = 'button';
           twoStepDelete(rd, '지우기', function () {
@@ -1485,7 +1496,48 @@ main>section+section{border-top:1px solid var(--rule)}
     openReplies[id] = true; pendingFocus = id;
     go(day);
   }
-  function questionItem(q) {
+  // 관리자: Claude 답변 초안을 읽고 고쳐서 올리거나 버린다
+  function draftBox(d, q, after) {
+    var box = el('div', 'draft');
+    box.appendChild(el('p', 'd-head', 'Claude 답변 초안 · ' + timeOf(d.created_at)));
+    if (d.note) { box.appendChild(el('p', 'd-note', d.note)); }
+    var ta = el('textarea'); ta.value = d.body; ta.maxLength = 1000; ta.rows = 7;
+    ta.setAttribute('aria-label', '답변 초안. 고친 뒤 답글로 올릴 수 있습니다.');
+    box.appendChild(ta);
+    var acts = el('div', 'd-acts');
+    var ok = el('button', 'btn solid', '답글로 올리기'); ok.type = 'button';
+    var no = el('button', 'btn', '버리기'); no.type = 'button';
+    acts.appendChild(ok); acts.appendChild(no);
+    box.appendChild(acts);
+    var msg = el('p', 'msg'); msg.setAttribute('role', 'status');
+    box.appendChild(msg);
+    function lock(v) { ok.disabled = v; no.disabled = v; ta.disabled = v; }
+    ok.addEventListener('click', function () {
+      var v = ta.value.trim();
+      if (!v) { msg.className = 'msg'; msg.textContent = '내용이 비어 있습니다.'; return; }
+      lock(true); msg.textContent = '';
+      sb.rpc('admin_post_draft', { p_draft: d.id, p_body: v }).then(function (r) {
+        if (r.error || !(r.data && r.data.ok)) {
+          lock(false); msg.className = 'msg';
+          msg.textContent = r.data && r.data.error === 'gone' ? '이미 처리된 초안입니다. 화면을 다시 열어 주세요.' : '올리지 못했습니다. 잠시 뒤 다시 시도해 주세요.';
+          return;
+        }
+        box.textContent = '';
+        box.appendChild(el('p', 'd-done', '답글로 올렸습니다. 질문을 누르면 그날 화면에서 볼 수 있습니다.'));
+        if (after) { after(); }
+      });
+    });
+    twoStepDelete(no, '버리기', function () {
+      lock(true);
+      sb.rpc('admin_drop_draft', { p_draft: d.id }).then(function (r) {
+        if (r.error) { lock(false); msg.className = 'msg'; msg.textContent = '버리지 못했습니다. 잠시 뒤 다시 시도해 주세요.'; return; }
+        box.textContent = '';
+        box.appendChild(el('p', 'd-done', '초안을 버렸습니다. 이 질문에는 초안을 다시 쓰지 않습니다.'));
+      });
+    });
+    return box;
+  }
+  function questionItem(q, draft) {
     var li = el('li');
     var b = el('button', 'q-item'); b.type = 'button';
     var top = el('span', 'q-top');
@@ -1498,6 +1550,10 @@ main>section+section{border-top:1px solid var(--rule)}
     b.appendChild(el('span', 'q-state' + (n ? '' : ' wait'), n ? '답글 ' + n : '답글 없음'));
     b.addEventListener('click', function () { openQuestion(q.id, q.day); });
     li.appendChild(b);
+    if (draft) {
+      var state = b.querySelector('.q-state');
+      li.appendChild(draftBox(draft, q, function () { state.className = 'q-state'; state.textContent = '답글 1'; }));
+    }
     return li;
   }
   function questionBoard() {
@@ -1505,24 +1561,30 @@ main>section+section{border-top:1px solid var(--rule)}
     var box = el('div', 'q-board');
     box.appendChild(el('p', 'hint', '불러오는 중입니다.'));
     s.appendChild(box);
-    sb.from('posts').select('id,day,body,verse,created_at,members(name),replies(id)')
-      .eq('kind', 'question').order('created_at', { ascending: false }).limit(300)
-      .then(function (r) {
+    Promise.all([
+      sb.from('posts').select('id,day,body,verse,created_at,members(name),replies(id)')
+        .eq('kind', 'question').order('created_at', { ascending: false }).limit(300),
+      sb.from('answer_drafts').select('id,post_id,body,note,created_at')
+    ]).then(function (res) {
+        var r = res[0], drafts = {};
+        ((res[1] && !res[1].error && res[1].data) || []).forEach(function (d) { drafts[d.post_id] = d; });
         box.textContent = '';
         if (r.error) { box.appendChild(el('p', 'hint', '질문을 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.')); return; }
         var rows = r.data || [];
+        var nd = rows.filter(function (q) { return drafts[q.id]; }).length;
+        if (nd) { box.appendChild(el('p', 'd-count', 'Claude가 쓴 답변 초안 ' + nd + '개가 확인을 기다립니다. 읽고 고친 뒤 답글로 올리거나 버려 주세요.')); }
         if (!rows.length) { box.appendChild(el('p', 'hint', '아직 올라온 질문이 없습니다.')); return; }
         var waiting = rows.filter(function (q) { return !(q.replies || []).length; });
         var answered = rows.filter(function (q) { return (q.replies || []).length; });
         box.appendChild(el('h3', 'q-head', waiting.length ? '답글을 기다리는 질문 ' + waiting.length + '개' : '답글을 기다리는 질문이 없습니다.'));
         if (waiting.length) {
-          var ul1 = el('ul', 'q-list'); waiting.forEach(function (q) { ul1.appendChild(questionItem(q)); }); box.appendChild(ul1);
+          var ul1 = el('ul', 'q-list'); waiting.forEach(function (q) { ul1.appendChild(questionItem(q, drafts[q.id])); }); box.appendChild(ul1);
         }
         if (answered.length) {
           box.appendChild(el('h3', 'q-head', '답글이 달린 질문 ' + answered.length + '개'));
-          var ul2 = el('ul', 'q-list'); answered.forEach(function (q) { ul2.appendChild(questionItem(q)); }); box.appendChild(ul2);
+          var ul2 = el('ul', 'q-list'); answered.forEach(function (q) { ul2.appendChild(questionItem(q, drafts[q.id])); }); box.appendChild(ul2);
         }
-        box.appendChild(el('p', 'hint', '질문을 누르면 그날 화면으로 가서 바로 답글을 달 수 있습니다. 최근 질문부터 보입니다.'));
+        box.appendChild(el('p', 'hint', '질문을 누르면 그날 화면으로 가서 바로 답글을 달 수 있습니다. 최근 질문부터 보입니다. Claude는 날마다 오전 11시, 오후 3시, 저녁 7시 무렵 새 질문을 읽고 초안을 남깁니다.'));
       });
     return s;
   }
