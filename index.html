@@ -379,11 +379,11 @@ main>section+section{border-top:1px solid var(--rule)}
     { key: 'gae', name: '개역개정', where: '대한성서공회',
       note: '대한성서공회 누리집의 성경읽기에서 개역개정으로 엽니다.',
       url: function (c) { return 'https://www.bskorea.or.kr/bible/korbibReadpage.php?version=GAE&book=' + bskBook(c.book) + '&chap=' + c.ch; } },
-    { key: 'rnksv', name: '새번역', where: '유버전',
-      note: '유버전(YouVersion)에서 새번역으로 엽니다.',
+    { key: 'rnksv', name: '새번역', where: 'YouVersion',
+      note: 'YouVersion에서 새번역으로 엽니다.',
       url: function (c) { return 'https://www.bible.com/bible/142/' + c.book + '.' + c.ch + '.RNKSV'; } },
-    { key: 'klb', name: '현대인의 성경', where: '유버전',
-      note: '유버전(YouVersion)에서 현대인의 성경으로 엽니다.',
+    { key: 'klb', name: '현대인의 성경', where: 'YouVersion',
+      note: 'YouVersion에서 현대인의 성경으로 엽니다.',
       url: function (c) { return 'https://www.bible.com/bible/86/' + c.book + '.' + c.ch + '.KLB'; } }
   ];
   function verOf(key) {
