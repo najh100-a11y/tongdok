@@ -307,6 +307,7 @@ main>section+section{border-top:1px solid var(--rule)}
 
 .credits{padding:8px var(--gutter) 22px;font-size:.75rem;line-height:1.7;color:var(--ink-soft);word-break:keep-all}
 .credits p{margin:0 0 6px}
+.credits a{color:inherit}
 
 /* bottom action */
 .dock{position:sticky;bottom:0;padding:12px var(--gutter) 14px;background:linear-gradient(to top,var(--paper) 72%,transparent)}
@@ -339,9 +340,9 @@ main>section+section{border-top:1px solid var(--rule)}
   <nav class="week" id="week" aria-label="이번 주 본문"></nav>
   <main id="main"><p class="status">불러오는 중입니다.</p></main>
   <footer class="credits">
-    <p>시안입니다. 2027년 1월 1일부터 12월 31일까지 넘겨 볼 수 있습니다. 가이드와 읽을거리는 목회자 검토 전의 초안입니다.</p>
+    <p>진실한숲교회 2027년 통독 앱입니다. 1월 1일부터 12월 31일까지 날마다 읽을 본문과 가이드, 읽을거리를 담았습니다. 주일에는 통독을 쉬어 갑니다.</p>
     <p>나눔과 질문, 읽음 기록은 카카오로 로그인하고 교인 등록을 한 사람끼리만 보입니다.</p>
-    <p>앱 안의 본문은 현대인의 성경입니다. Biblica의 허락을 받아 YouVersion Platform을 통해 싣고, 장마다 저작권 표시를 함께 보여 줍니다. 개역개정과 새번역은 앱에 싣지 않고 대한성서공회와 YouVersion 누리집으로 연결만 합니다.</p>
+    <p>앱 안의 본문은 현대인의 성경입니다. Biblica의 허락을 받아 YouVersion Platform에서 불러오고, 장마다 저작권 표시를 함께 보여 줍니다. 개역개정과 새번역은 대한성서공회와 YouVersion 누리집에서 읽을 수 있게 연결해 두었습니다.</p>
     <p>앱 안의 영상은 <a href="https://bibleproject.com/ko/" target="_blank" rel="noopener">바이블프로젝트(BibleProject)</a>가 만든 것으로, 바이블프로젝트 한국어 유튜브 채널의 영상을 그대로 연결해 보여 줍니다.</p>
     <p>이 화면에는 리디주식회사에서 제공한 리디바탕 글꼴과 Pretendard 글꼴이 사용되어 있습니다.</p>
   </footer>
@@ -606,7 +607,7 @@ main>section+section{border-top:1px solid var(--rule)}
     if (!mem.chap) { mem.chap = {}; }
     if (mem.ver === undefined || !verOf(mem.ver)) { mem.ver = mem.textOpen ? 'app' : null; }  // 예전에는 앱 본문을 펼쳤는지만 기억했다
     delete mem.textOpen;
-    delete mem.shares; delete mem.questions;  // 예전 시안에서 기기에만 두던 글
+    delete mem.shares; delete mem.questions;  // 예전 판에서 기기에만 두던 글
   }
   function save() {
     try { window.localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { /* ignore */ }
@@ -801,7 +802,7 @@ main>section+section{border-top:1px solid var(--rule)}
       b.appendChild(el('span', 'w', WD[x.getDay()]));
       b.appendChild(el('span', 'd', String(x.getDate())));
       b.appendChild(el('span', 'dot'));
-      if (!day) { b.disabled = true; b.setAttribute('aria-label', (x.getMonth() + 1) + '월 ' + x.getDate() + '일, 시안에 없는 날'); }
+      if (!day) { b.disabled = true; b.setAttribute('aria-label', (x.getMonth() + 1) + '월 ' + x.getDate() + '일, 통독 일정에 없는 날'); }
       else {
         var lab = longDate(s) + ', ' + (day.type === 'sunday' ? '통독을 쉬는 날' : day.ref);
         if (mem.read[s]) { b.classList.add('is-read'); lab += ', 읽음'; }
