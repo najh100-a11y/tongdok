@@ -157,6 +157,7 @@ main>section+section{border-top:1px solid var(--rule)}
 .verse-bar .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .verse-bar .two .btn{width:100%;padding:0 8px}
 .verse-bar .two .btn.solid{background:var(--leaf);color:var(--on-leaf)}
+.verse-bar .lectio{display:flex;align-items:center;justify-content:center;margin-top:8px;text-decoration:none}
 .attach{display:flex;align-items:flex-start;gap:12px;margin:0 0 10px;padding:10px 14px;border-radius:14px;background:var(--leaf-wash)}
 .attach .at{flex:1;min-width:0}
 .attach b{display:block;font-size:.8125rem;font-weight:600;color:var(--leaf);font-variant-numeric:tabular-nums}
@@ -342,7 +343,7 @@ main>section+section{border-top:1px solid var(--rule)}
   <footer class="credits">
     <p>진실한숲교회 2027년 통독 앱입니다. 1월 1일부터 12월 31일까지 날마다 읽을 본문과 가이드, 읽을거리를 담았습니다. 주일에는 통독을 쉬어 갑니다.</p>
     <p>나눔과 질문, 읽음 기록은 카카오로 로그인하고 교인 등록을 한 사람끼리만 보입니다.</p>
-    <p>앱 안의 본문은 현대인의 성경입니다. Biblica의 허락을 받아 YouVersion Platform에서 불러오고, 장마다 저작권 표시를 함께 보여 줍니다. 개역개정과 새번역은 대한성서공회와 YouVersion 누리집에서 읽을 수 있게 연결해 두었습니다.</p>
+    <p>앱 안의 본문은 현대인의 성경입니다. Biblica의 허락을 받아 YouVersion Platform에서 불러오고, 장마다 저작권 표시를 함께 보여 줍니다. 개역개정과 새번역은 대한성서공회와 YouVersion 누리집에서 읽을 수 있게 연결해 두었습니다. 렉시오 디비나 앱에는 고른 구절의 위치만 넘기며, 그 앱에서는 개역한글로 보입니다.</p>
     <p>앱 안의 영상은 <a href="https://bibleproject.com/ko/" target="_blank" rel="noopener">바이블프로젝트(BibleProject)</a>가 만든 것으로, 바이블프로젝트 한국어 유튜브 채널의 영상을 그대로 연결해 보여 줍니다.</p>
     <p>이 화면에는 리디주식회사에서 제공한 리디바탕 글꼴과 Pretendard 글꼴이 사용되어 있습니다.</p>
   </footer>
@@ -369,6 +370,8 @@ main>section+section{border-top:1px solid var(--rule)}
   // 나눔과 질문 알림(웹 푸시). 알림을 켠 교인의 기기로 보낸다.
   var PUSH_URL = 'https://khxwbstnhiimwcdchtjy.supabase.co/functions/v1/push';
   var BIBLICA_URL = 'https://www.biblica.com/';
+  // 렉시오 디비나 앱. 주소 끝에 구절 위치(LUK.15.20-24)만 붙여 연다. 본문 글자는 넘기지 않는다.
+  var LECTIO_URL = 'https://dufenekffksxm-design.github.io/lectio-divina/';
   // 읽을 번역. 앱 안에 싣는 본문은 현대인의 성경 하나이고, 나머지는 바깥 누리집으로 연결만 한다.
   // YouVersion(bible.com)의 한국어 번역본에는 개역개정이 없어서, 개역개정은 대한성서공회 성경읽기로 연다.
   // 대한성서공회 책 약어는 공회의 '성경책 이름' 표를 따른다. 앱의 책 코드(USFM)를 소문자로 바꾸면
@@ -945,6 +948,9 @@ main>section+section{border-top:1px solid var(--rule)}
     b.addEventListener('click', function () { startWrite('question'); });
     two.appendChild(a); two.appendChild(b);
     bar.appendChild(two);
+    var lec = link('이 구절로 렉시오 디비나', LECTIO_URL + '#v=' + key);
+    lec.className = 'btn lectio';
+    bar.appendChild(lec);
     bar.hidden = false;
   }
   function chooseVerse(c, v) {
