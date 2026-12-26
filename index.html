@@ -289,6 +289,10 @@ main>section+section{border-top:1px solid var(--rule)}
 .install-mini summary::after{content:"";width:8px;height:8px;margin-right:4px;border-right:1.6px solid var(--ink-soft);border-bottom:1.6px solid var(--ink-soft);transform:rotate(45deg) translateY(-2px);transition:transform .15s}
 .install-mini[open] summary::after{transform:rotate(225deg) translateY(-2px)}
 .install-mini .install{margin:4px 0 0}
+.guide-row{display:flex;align-items:center;justify-content:space-between;min-height:48px;color:inherit;font-size:.9375rem;text-decoration:none;word-break:keep-all}
+.guide-row::after{content:"";flex:none;width:8px;height:8px;margin:0 6px 0 12px;border-right:1.6px solid var(--ink-soft);border-top:1.6px solid var(--ink-soft);transform:rotate(45deg)}
+.intro .guide-row{min-height:54px;margin-top:36px;padding-top:6px;border-top:1px solid var(--rule)}
+.intro .install-mini + .guide-row{margin-top:6px}
 @media (prefers-reduced-motion:reduce){.install-mini summary::after{transition:none}}
 
 /* install guide */
@@ -1430,6 +1434,7 @@ main>section+section{border-top:1px solid var(--rule)}
       if (acct.loginError) { s.appendChild(el('p', 'msg', acct.loginError)); }
       s.appendChild(el('p', 'fine', '처음 한 번은 교회 코드가 필요합니다. 교회 단톡방이나 목사님께 물어 주세요.'));
       if (!standalone() && !installState().installed) { s.appendChild(installDetails()); }
+      s.appendChild(guideRow('사용법 보기'));
     } else if (acct.me && acct.me.status === 'blocked') {
       s.appendChild(el('p', 'lede', JOIN_ERRORS.blocked));
       s.appendChild(quietButton('로그아웃', signOutTo));
@@ -1437,12 +1442,18 @@ main>section+section{border-top:1px solid var(--rule)}
       s.appendChild(el('p', 'lede', '반갑습니다. 처음 한 번만 교회 코드와 이름을 넣어 주세요.'));
       s.appendChild(joinForm(function () { render(); window.scrollTo(0, 0); }));
       s.appendChild(quietButton('다른 카카오 계정으로 로그인하기', signOutTo));
+      s.appendChild(guideRow('사용법 보기'));
     }
     main.appendChild(s);
   }
   function quietButton(text, fn) {
     var b = el('button', 'quiet', text); b.type = 'button'; b.addEventListener('click', fn);
     return b;
+  }
+  // 성도용 가이드(guide/index.html). 설치한 앱에서도 앱 안에서 열리도록 같은 창으로 연다.
+  function guideRow(text) {
+    var a = el('a', 'guide-row', text); a.href = 'guide/';
+    return a;
   }
   function installDetails(open) {
     var d = el('details', 'install-mini'); d.setAttribute('data-install', 'intro');
@@ -1475,6 +1486,9 @@ main>section+section{border-top:1px solid var(--rule)}
       si.lastChild.style.marginTop = '0';
       main.appendChild(si);
     }
+    var sg = section('write', '사용법');
+    sg.appendChild(guideRow('통독 앱과 어린이 마을 사용법 보기'));
+    main.appendChild(sg);
 
     if (!isMember()) {
       var s0 = section('write', signedIn() ? '교인 등록' : '로그인');
