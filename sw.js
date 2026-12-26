@@ -57,7 +57,9 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // 본문, 로그인, 나눔 요청은 건드리지 않는다
   if (req.mode === 'navigate') {
-    event.respondWith(networkFirst(req, './'));
+    // 가이드(guide/)처럼 앱이 아닌 화면은 제 주소로 저장해, 앱의 저장본을 덮지 않게 한다
+    const isApp = url.href.split(/[?#]/)[0].replace(/index\.html$/, '') === self.registration.scope;
+    event.respondWith(networkFirst(req, isApp ? './' : undefined));
     return;
   }
   if (url.pathname.endsWith('.json') || url.pathname.endsWith('.webmanifest') || url.pathname.endsWith('.html')) {
