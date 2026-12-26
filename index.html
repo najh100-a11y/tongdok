@@ -158,6 +158,14 @@ main>section+section{border-top:1px solid var(--rule)}
 .verse-bar .two .btn{width:100%;padding:0 8px}
 .verse-bar .two .btn.solid{background:var(--leaf);color:var(--on-leaf)}
 .verse-bar .lectio{display:flex;align-items:center;justify-content:center;margin-top:8px;text-decoration:none}
+/* 아이폰에서 렉시오 디비나를 이 앱 안에 펼치는 화면 */
+.lectio-view{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;background:var(--paper);padding-top:env(safe-area-inset-top)}
+.lectio-view .lv-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;padding:6px 8px 6px 20px;border-bottom:1px solid var(--rule)}
+.lectio-view .lv-head b{font-size:.9375rem;font-weight:600}
+.lectio-view .lv-head button{min-height:44px;padding:0 12px;border:0;background:none;font-size:.9375rem;font-weight:600;color:var(--leaf)}
+.lectio-view .lv-wait{flex:none;margin:0;padding:16px 20px;font-size:.875rem;color:var(--ink-soft);word-break:keep-all}
+.lectio-view .lv-wait a{color:var(--leaf)}
+.lectio-view iframe{flex:1;min-height:0;width:100%;border:0}
 .attach{display:flex;align-items:flex-start;gap:12px;margin:0 0 10px;padding:10px 14px;border-radius:14px;background:var(--leaf-wash)}
 .attach .at{flex:1;min-width:0}
 .attach b{display:block;font-size:.8125rem;font-weight:600;color:var(--leaf);font-variant-numeric:tabular-nums}
@@ -371,7 +379,9 @@ main>section+section{border-top:1px solid var(--rule)}
   var PUSH_URL = 'https://khxwbstnhiimwcdchtjy.supabase.co/functions/v1/push';
   var BIBLICA_URL = 'https://www.biblica.com/';
   // 렉시오 디비나 앱. 주소 끝에 구절 위치(LUK.15.20-24)만 붙여 연다. 본문 글자는 넘기지 않는다.
-  var LECTIO_URL = 'https://dufenekffksxm-design.github.io/lectio-divina/';
+  var LECTIO_ORIGIN = 'https://dufenekffksxm-design.github.io';
+  var LECTIO_URL = LECTIO_ORIGIN + '/lectio-divina/';
+  var LECTIO_KEY = 'jinsup-tongdok-lectio';
   // 읽을 번역. 앱 안에 싣는 본문은 현대인의 성경 하나이고, 나머지는 바깥 누리집으로 연결만 한다.
   // YouVersion(bible.com)의 한국어 번역본에는 개역개정이 없어서, 개역개정은 대한성서공회 성경읽기로 연다.
   // 대한성서공회 책 약어는 공회의 '성경책 이름' 표를 따른다. 앱의 책 코드(USFM)를 소문자로 바꾸면
@@ -950,9 +960,67 @@ main>section+section{border-top:1px solid var(--rule)}
     bar.appendChild(two);
     var lec = link('이 구절로 렉시오 디비나', LECTIO_URL + '#v=' + key);
     lec.className = 'btn lectio';
+    if (ENV.ios) { lec.addEventListener('click', function (ev) { ev.preventDefault(); openLectio(lec.href); }); }
     bar.appendChild(lec);
     bar.hidden = false;
   }
+  /* ---------- 렉시오 디비나를 앱 안에 펼치기 (아이폰, 아이패드) ----------
+     iOS는 링크로 홈 화면의 앱을 열지 못한다. 그래서 렉시오를 이 화면 위에 iframe으로 펼친다.
+     iframe 안의 저장소는 앱을 끄면 지워지므로 종소리와 시간 설정은 여기서 맡아 둔다. */
+  var lectio = null; // 펼쳐 둔 화면 { box, frame, back, y, timer }
+  function lectioSettings() {
+    try { return JSON.parse(window.localStorage.getItem(LECTIO_KEY)); } catch (e) { return null; }
+  }
+  function openLectio(url) {
+    if (lectio) { return; }
+    var box = el('div', 'lectio-view');
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', '렉시오 디비나');
+    var head = el('div', 'lv-head');
+    head.appendChild(el('b', null, '렉시오 디비나'));
+    var x = el('button', null, '닫기'); x.type = 'button';
+    x.addEventListener('click', function () { window.history.back(); });
+    head.appendChild(x);
+    box.appendChild(head);
+    var wait = el('p', 'lv-wait', '불러오는 중입니다.');
+    box.appendChild(wait);
+    var frame = document.createElement('iframe');
+    frame.title = '렉시오 디비나'; frame.allow = 'autoplay; screen-wake-lock'; frame.src = url;
+    box.appendChild(frame);
+    lectio = {
+      box: box, frame: frame, wait: wait, back: document.activeElement, y: window.scrollY,
+      timer: setTimeout(function () {
+        wait.textContent = '렉시오가 아직 열리지 않았습니다. ';
+        wait.appendChild(link('새 창으로 열기', url));
+      }, 8000)
+    };
+    // 화면을 옆으로 밀어 뒤로 가도 닫히도록 기록을 하나 쌓는다
+    window.history.pushState({ lectio: true }, '');
+    document.querySelector('.app').inert = true;
+    document.documentElement.style.overflow = 'hidden';
+    document.body.appendChild(box);
+    x.focus();
+  }
+  function closeLectio() {
+    if (!lectio) { return; }
+    var l = lectio; lectio = null;
+    clearTimeout(l.timer);
+    l.box.remove(); // iframe을 없애면 종소리와 배경 소리도 멎는다
+    document.querySelector('.app').inert = false;
+    document.documentElement.style.overflow = '';
+    window.scrollTo(0, l.y);
+    if (l.back && l.back.isConnected) { l.back.focus({ preventScroll: true }); }
+  }
+  window.addEventListener('popstate', closeLectio);
+  window.addEventListener('message', function (ev) {
+    if (!lectio || ev.source !== lectio.frame.contentWindow || ev.origin !== LECTIO_ORIGIN) { return; }
+    var d = ev.data || {};
+    if (d.type === 'lectio-ready') {
+      clearTimeout(lectio.timer); lectio.wait.hidden = true;
+      ev.source.postMessage({ type: 'lectio-init', settings: lectioSettings() }, LECTIO_ORIGIN);
+    } else if (d.type === 'lectio-settings' && d.settings) {
+      try { window.localStorage.setItem(LECTIO_KEY, JSON.stringify(d.settings)); } catch (e) { /* ignore */ }
+    }
+  });
   function chooseVerse(c, v) {
     if (!v) { return; }
     if (vsel && vsel.c.book === c.book && vsel.c.ch === c.ch && vsel.v1 === vsel.v2) {
@@ -2079,6 +2147,7 @@ main>section+section{border-top:1px solid var(--rule)}
       var u; try { u = new URL(d.url); } catch (e) { return; }
       var q = /[?&]q=(\d+)/.exec(u.search), m = /^#d-(\d\d)(\d\d)$/.exec(u.hash);
       var day = m ? '2027-' + m[1] + '-' + m[2] : null;
+      closeLectio();
       if (q) { pendingFocus = Number(q[1]); openReplies[pendingFocus] = true; }
       if (day && byDate[day]) { go(day); }
     });
