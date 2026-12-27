@@ -2026,7 +2026,9 @@ main>section+section{border-top:1px solid var(--rule)}
       var x = el('section', 'extra');
       x.appendChild(el('h2', 'label', '읽을거리'));
       x.appendChild(el('h3', null, day.extra.title));
-      var xb = el('div', 'read'); xb.appendChild(el('p', null, day.extra.body)); x.appendChild(xb);
+      var xb = el('div', 'read');
+      day.extra.body.split('\n').forEach(function (p) { xb.appendChild(el('p', null, p)); });
+      x.appendChild(xb);
       var src = el('p', 'src', '출처 ');
       day.extra.sources.forEach(function (s, i) {
         if (i) { src.appendChild(document.createTextNode(', ')); }
