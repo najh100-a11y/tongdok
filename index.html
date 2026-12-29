@@ -119,6 +119,16 @@ main>section+section{border-top:1px solid var(--rule)}
 .ext-links{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .ext-link{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:0 16px;border:1px solid var(--rule);border-radius:14px;background:var(--surface);font-size:.9375rem;font-weight:600;color:var(--leaf);text-decoration:none}
 .ext-link::after{content:'새 창';flex:none;font-size:.75rem;font-weight:500;color:var(--ink-soft)}
+.ext-link[data-to]::after{content:attr(data-to)}
+button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
+.yv-ask{scroll-margin-bottom:112px;margin-top:10px;padding:16px;border-radius:14px;background:var(--leaf-wash);word-break:keep-all}
+.yv-ask b{display:block;font-size:.9375rem;font-weight:600;color:var(--ink)}
+.yv-ask .ext-note{margin-top:4px}
+.yv-ask .btn{display:flex;align-items:center;justify-content:center;margin-top:10px;text-align:center;text-decoration:none}
+.yv-ask .btn.solid{background:var(--leaf);color:var(--on-leaf)}
+.yv-more{display:flex;flex-wrap:wrap;align-items:center;column-gap:14px;margin-top:6px;font-size:.8125rem;color:var(--ink-soft)}
+.yv-more a,.yv-more button,.yv-ask .plain{display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:none;font:inherit;font-size:.8125rem;color:var(--leaf);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.yv-ask .plain{margin-top:4px}
 .tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0}
 .tab{min-height:36px;padding:0 15px;border:1px solid var(--rule);border-radius:999px;background:none;font-size:.875rem;font-weight:500;color:var(--ink-soft);font-variant-numeric:tabular-nums}
 .tab[aria-pressed="true"]{border-color:var(--leaf);background:var(--leaf-wash);color:var(--leaf)}
@@ -397,16 +407,41 @@ main>section+section{border-top:1px solid var(--rule)}
     { key: 'gae', name: '개역개정', where: '대한성서공회',
       note: '대한성서공회 누리집의 성경읽기에서 개역개정으로 엽니다.',
       url: function (c) { return 'https://www.bskorea.or.kr/bible/korbibReadpage.php?version=GAE&book=' + bskBook(c.book) + '&chap=' + c.ch; } },
-    { key: 'rnksv', name: '새번역', where: 'YouVersion',
+    { key: 'rnksv', name: '새번역', where: 'YouVersion', yv: 142,
       note: 'YouVersion에서 새번역으로 엽니다.',
       url: function (c) { return 'https://www.bible.com/bible/142/' + c.book + '.' + c.ch + '.RNKSV'; } },
-    { key: 'klb', name: '현대인의 성경', where: 'YouVersion',
+    { key: 'klb', name: '현대인의 성경', where: 'YouVersion', yv: 86,
       note: 'YouVersion에서 현대인의 성경으로 엽니다.',
       url: function (c) { return 'https://www.bible.com/bible/86/' + c.book + '.' + c.ch + '.KLB'; } }
   ];
   function verOf(key) {
     for (var i = 0; i < READ_VERSIONS.length; i++) { if (READ_VERSIONS[i].key === key) { return READ_VERSIONS[i]; } }
     return null;
+  }
+
+  /* ---------- YouVersion 앱으로 열기 ----------
+     안드로이드는 intent 주소 하나로 앱이 있으면 앱을 열고, 없으면 구글 플레이를 연다.
+     아이폰은 앱이 깔려 있는지 웹에서 알 길이 없고, 홈 화면 앱에서 새 창으로 연 bible.com은
+     앱이 있어도 웹으로 뜬다. 그래서 처음 한 번만 물어보고 고른 대로 기억한다.
+     고른 값: 'app' 앱으로 열기, 'web' 누리집으로 열기, null 아직 고르지 않음. */
+  var YV_KEY = 'jinsup-tongdok-yv';
+  var YV_PLAY = 'https://play.google.com/store/apps/details?id=com.sirma.mobile.bible.android';
+  var YV_APPSTORE = 'https://apps.apple.com/kr/app/id282935706';
+  function yvMode() {
+    var m = null;
+    try { m = window.localStorage.getItem(YV_KEY); } catch (e) { /* ignore */ }
+    if (m === 'app' || m === 'web') { return m; }
+    return ENV.android ? 'app' : null;
+  }
+  function setYvMode(m) {
+    try { if (m) { window.localStorage.setItem(YV_KEY, m); } else { window.localStorage.removeItem(YV_KEY); } } catch (e) { /* ignore */ }
+  }
+  function yvAppUrl(v, c) {
+    if (ENV.android) {
+      return v.url(c).replace(/^https:/, 'intent:') + '#Intent;scheme=https;package=com.sirma.mobile.bible.android;' +
+        'S.browser_fallback_url=' + encodeURIComponent(YV_PLAY) + ';end';
+    }
+    return 'youversion://bible?reference=' + c.book + '.' + c.ch + '&version_id=' + v.yv + '&version=' + v.yv;
   }
 
   var plan = null, byDate = {}, order = [], current = null;
@@ -638,6 +673,71 @@ main>section+section{border-top:1px solid var(--rule)}
   }
   function link(text, href) {
     var a = el('a', null, text); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a;
+  }
+  // 앱이나 앱 받는 곳으로 가는 링크는 새 창으로 열면 앱 대신 웹이 뜨므로 target을 두지 않는다.
+  function appLink(text, href) { var a = el('a', null, text); a.href = href; return a; }
+  function fillYouVersion(box, v, day) {
+    box.textContent = '';
+    var mode = yvMode();
+    function again(m) {
+      setYvMode(m); fillYouVersion(box, v, day);
+      var f = box.querySelector('.ext-link'); if (f) { f.focus({ preventScroll: true }); }
+    }
+    function plainBtn(text, m) {
+      var b = el('button', null, text); b.type = 'button';
+      b.addEventListener('click', function () { again(m); });
+      return b;
+    }
+    box.appendChild(el('p', 'ext-note', mode === 'web' ? 'YouVersion 누리집에서 ' + v.name + '으로 엽니다.'
+      : ENV.android ? 'YouVersion 앱에서 ' + v.name + '으로 엽니다. 앱이 없으면 구글 플레이가 열려 바로 받을 수 있습니다.'
+        : mode ? 'YouVersion 앱에서 엽니다. 다른 번역이 보이면 앱에서 ' + v.name + '으로 바꿔 주세요.'
+          : 'YouVersion에서 ' + v.name + '으로 엽니다.'));
+    var ls = el('div', 'ext-links');
+    day.chapters.forEach(function (c) {
+      var text = chapterName(c) + ' 열기', a;
+      if (mode === 'web') {
+        a = link(text, v.url(c));
+      } else if (mode === 'app') {
+        a = appLink(text, yvAppUrl(v, c)); a.setAttribute('data-to', '앱');
+      } else {
+        a = el('button', null, text); a.type = 'button'; a.setAttribute('data-to', '앱');
+        a.addEventListener('click', function () { yvAsk(box, v, c, day); });
+      }
+      a.className = 'ext-link';
+      ls.appendChild(a);
+    });
+    box.appendChild(ls);
+    if (!mode) { return; }
+    var more = el('div', 'yv-more');
+    if (mode === 'web') {
+      more.appendChild(plainBtn('YouVersion 앱으로 읽기', null));
+    } else {
+      if (ENV.ios) {
+        more.appendChild(el('span', null, '앱이 열리지 않나요?'));
+        more.appendChild(appLink('앱스토어에서 받기', YV_APPSTORE));
+      }
+      more.appendChild(plainBtn('앱 없이 누리집에서 읽기', 'web'));
+    }
+    box.appendChild(more);
+  }
+  // 아이폰에서 장을 처음 누를 때 한 번 묻는다. 고른 단추가 곧바로 그 장을 연다.
+  function yvAsk(box, v, c, day) {
+    var old = box.querySelector('.yv-ask'); if (old) { old.remove(); }
+    var p = el('div', 'yv-ask'); p.setAttribute('role', 'group'); p.setAttribute('aria-label', 'YouVersion 앱이 있는지 고르기');
+    p.appendChild(el('b', null, '이 기기에 YouVersion 앱이 있나요?'));
+    p.appendChild(el('p', 'ext-note', "앱스토어에는 '성경'이라는 이름으로 올라 있고 무료입니다."));
+    function keep(m) {  // 링크가 먼저 열리도록 화면은 조금 뒤에 바꾼다
+      return function () { setYvMode(m); setTimeout(function () { if (box.isConnected) { fillYouVersion(box, v, day); } }, 600); };
+    }
+    var yes = appLink('있어요. ' + chapterName(c) + ' 열기', yvAppUrl(v, c)); yes.className = 'btn solid';
+    yes.addEventListener('click', keep('app'));
+    var get = appLink('없어요. 앱스토어에서 받기', YV_APPSTORE); get.className = 'btn';
+    var web = link('앱 없이 누리집에서 읽기', v.url(c)); web.className = 'plain';
+    web.addEventListener('click', keep('web'));
+    p.appendChild(yes); p.appendChild(get); p.appendChild(web);
+    box.appendChild(p);
+    yes.focus({ preventScroll: true });
+    if (p.scrollIntoView) { p.scrollIntoView({ block: 'nearest' }); }
   }
   function parse(iso) { var p = iso.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
   function iso(d) {
@@ -1954,7 +2054,7 @@ main>section+section{border-top:1px solid var(--rule)}
     sc.appendChild(head);
     var inv = el('div', 'invite');
     inv.appendChild(el('p', 'lead', '성경책을 펴고 ' + day.ref + '을 읽어 주세요.'));
-    inv.appendChild(el('p', 'sub', '가능하면 성경책을 직접 펴서 읽기를 권합니다. 성경이 곁에 없을 때는 아래에서 번역을 골라 읽어 주세요. 앱에서 바로 보이는 번역은 현대인의 성경이고, 나머지는 다른 누리집에서 열립니다.'));
+    inv.appendChild(el('p', 'sub', '가능하면 성경책을 직접 펴서 읽기를 권합니다. 성경이 곁에 없을 때는 아래에서 번역을 골라 읽어 주세요. 앱에서 바로 보이는 번역은 현대인의 성경이고, 나머지는 대한성서공회 누리집이나 YouVersion에서 열립니다.'));
     var vp = el('div', 'ver-pick');
     vp.setAttribute('role', 'group'); vp.setAttribute('aria-label', '읽을 번역 고르기');
     READ_VERSIONS.forEach(function (v) {
@@ -2000,6 +2100,7 @@ main>section+section{border-top:1px solid var(--rule)}
       ext.textContent = '';
       ext.hidden = !(v && v.url);
       if (!v || !v.url) { return; }
+      if (v.yv && ENV.mobile) { fillYouVersion(ext, v, day); return; }
       ext.appendChild(el('p', 'ext-note', v.note));
       var ls = el('div', 'ext-links');
       day.chapters.forEach(function (c) {
