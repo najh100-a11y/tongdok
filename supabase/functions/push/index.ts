@@ -4,6 +4,7 @@
 // - POST {post_id}   : 나눔이나 질문이 올라오면 DB 트리거(pg_net)가 부른다. 글 번호만 받고, 갓 올라온 글인지와
 //                      이미 보냈는지, 누구에게 보낼지는 DB 함수(push_post_targets)가 다시 확인한다.
 //                      알림을 켠 교인 가운데 그 종류를 받기로 한 기기에만 보내고, 글쓴이 자신은 뺀다.
+// - POST {notice_id} : 교회가 시각을 정해 둔 알림. 때가 됐는지, 이미 보냈는지는 DB 함수(push_notice_targets)가 확인한다.
 // - POST {test:true} : 로그인한 교인이 자기 기기로 시험 알림을 보낸다(Authorization 헤더 필요).
 //
 // 서버 키(VAPID)는 처음 쓸 때 이 함수가 만들어 private 스키마에 한 번만 저장한다.
@@ -81,12 +82,12 @@ function server(): Promise<Server> {
 type Sub = { endpoint: string; keys: { p256dh: string; auth: string } };
 type Payload = { title: string; body: string; url: string; tag: string };
 
-async function send(subs: Sub[], payload: Payload) {
+async function send(subs: Sub[], payload: Payload, ttl = 86400) {
   const { app } = await server();
   let sent = 0, gone = 0, failed = 0;
   await Promise.all(subs.map(async (s) => {
     try {
-      await app.subscribe(s).pushTextMessage(JSON.stringify(payload), { ttl: 86400 });
+      await app.subscribe(s).pushTextMessage(JSON.stringify(payload), { ttl });
       sent++;
     } catch (e) {
       if (e instanceof webpush.PushMessageError && e.isGone()) {
@@ -141,6 +142,19 @@ Deno.serve(async (req: Request) => {
         tag: "tongdok-test",
       });
       return json({ ok: res.sent > 0, ...res });
+    }
+
+    if (input && input.notice_id !== undefined) {
+      const id = Number(input.notice_id);
+      if (!Number.isInteger(id) || id <= 0) return json({ ok: false, error: "input" }, 400);
+      const r = await db.rpc("push_notice_targets", { p_notice: id });
+      if (r.error) return json({ ok: false, error: "db" }, 500);
+      if (!r.data) return json({ ok: true, skipped: true });
+      const { notice, subs } = r.data as { notice: { id: number; title: string; body: string; url: string }; subs: Sub[] };
+      if (!subs.length) return json({ ok: true, sent: 0 });
+      // 휴대폰이 꺼져 있으면 12시간까지만 기다린다. 다음 날 뒤늦게 뜨지 않게 한다.
+      const res = await send(subs, { title: notice.title, body: notice.body, url: notice.url, tag: `n-${notice.id}` }, 43200);
+      return json({ ok: true, ...res });
     }
 
     const postId = Number(input?.post_id);

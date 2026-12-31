@@ -9,7 +9,7 @@
 - `fonts/`: 리디바탕, Pretendard 웹 글꼴과 각 라이선스 파일
 - `sw.js`, `manifest.webmanifest`, `icons/`: 홈 화면에 설치하고 알림을 받는 데 쓰는 파일
 - `supabase/functions/passage/index.ts`: 본문 중계 함수의 소스. Supabase 프로젝트 `jinsup-tongdok`에 배포되어 있다.
-- `supabase/functions/push/index.ts`: 새 나눔과 질문을 알리는 웹 푸시 함수의 소스
+- `supabase/functions/push/index.ts`: 새 나눔과 질문, 교회가 시각을 정해 둔 알림(`private.notices`)을 보내는 웹 푸시 함수의 소스
 - `supabase/migrations/`: 교인 등록, 나눔과 질문, 읽음 기록, 알림, 답변 초안 표와 권한
 
 ## 본문
