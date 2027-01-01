@@ -235,11 +235,16 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
 .post .acts{display:flex;gap:16px;margin-top:8px}
 .post .acts button,.reply button.del{min-height:32px;border:0;background:none;padding:0;font-size:.8125rem;color:var(--ink-soft);text-decoration:underline;text-underline-offset:3px}
 .post .acts button.warn,.reply button.warn{color:#A1422F}
-.replies{margin:10px 0 0;padding:10px 0 0 12px;border-left:2px solid var(--leaf-wash)}
+.replies{margin:10px -6px 0}
 .replies ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.reply .meta{margin-bottom:2px}
-.reply p{margin:0;font-size:.9375rem;line-height:1.65;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
-.replies form{margin-top:10px}
+/* .posts li가 이름과 글을 나란히 놓으므로, 답글은 이름 아래에 글이 오도록 따로 푼다 */
+.posts li.reply{display:block;padding:14px 14px 10px;border-radius:12px}
+.posts .reply .meta{margin-bottom:6px}
+.posts .reply p{margin:0;font-family:var(--font-read);font-synthesis:none;font-size:var(--read);line-height:1.8;letter-spacing:-0.01em}
+.posts .reply p + p{margin-top:.9em}
+.posts .reply button.del{margin-top:6px}
+.replies form{margin-top:12px}
+.posts .btn{padding:0 18px;border:1px solid var(--leaf);font-size:.9375rem;color:var(--leaf);text-decoration:none}
 .replies textarea{min-height:64px}
 .together{margin:10px 0 0;font-size:.8125rem;color:var(--leaf);font-weight:500}
 
@@ -1430,7 +1435,7 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
         rm.appendChild(el('b', null, r.members ? r.members.name : '알 수 없음'));
         rm.appendChild(el('span', null, timeOf(r.created_at)));
         ri.appendChild(rm);
-        ri.appendChild(el('p', null, r.body));
+        r.body.trim().split(/\n\s*\n/).forEach(function (t) { ri.appendChild(el('p', null, t)); });
         if (r.user_id === myId() || isAdmin()) {
           var rd = el('button', 'del'); rd.type = 'button';
           twoStepDelete(rd, '지우기', function () {
