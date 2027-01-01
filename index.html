@@ -183,13 +183,7 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
 .posts li.post .vref{display:inline-flex;align-items:center;min-height:28px;margin:2px 0 6px;padding:0 10px;border:1px solid var(--leaf);border-radius:999px;background:none;font-size:.8125rem;font-weight:600;color:var(--leaf);text-decoration:none;white-space:nowrap;font-variant-numeric:tabular-nums}
 .push-kinds{margin:12px 0 6px}
 .push-kinds .check{margin:0 0 8px}
-.push-ask{margin:0 0 16px;padding:14px 16px;border:1px solid var(--rule);border-radius:14px;background:var(--surface)}
-.push-ask p{margin:0;font-size:.9375rem;line-height:1.6;word-break:keep-all}
-.push-ask .row2{display:flex;gap:8px;margin-top:12px}
-.push-ask .row2 .btn{flex:1}
-.push-ask .btn.solid,.acct-actions .btn.solid{background:var(--leaf);color:var(--on-leaf)}
-.push-ask .msg:empty{display:none}
-.push-ask .note-line{font-size:.875rem;color:var(--ink-soft)}
+.acct-actions .btn.solid{background:var(--leaf);color:var(--on-leaf)}
 .q-item .q-verse{display:block;margin-top:2px;font-size:.8125rem;font-weight:600;color:var(--leaf)}
 .next-ch{width:100%;min-height:48px;margin-top:20px;border:1px solid var(--rule);border-radius:14px;background:var(--surface);font-size:.9375rem;font-weight:600;color:var(--leaf)}
 .attrib{margin-top:24px;padding-top:14px;border-top:1px solid var(--rule);font-size:.75rem;line-height:1.7;color:var(--ink-soft)}
@@ -233,8 +227,8 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
 .post .meta b{font-weight:600;color:var(--ink)}
 .post .body{margin:0;font-family:var(--font-read);font-synthesis:none;font-size:var(--read);line-height:1.75;letter-spacing:-0.01em;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
 .post .acts{display:flex;gap:16px;margin-top:8px}
-.post .acts button,.reply button.del{min-height:32px;border:0;background:none;padding:0;font-size:.8125rem;color:var(--ink-soft);text-decoration:underline;text-underline-offset:3px}
-.post .acts button.warn,.reply button.warn{color:#A1422F}
+.post .acts button{min-height:32px;border:0;background:none;padding:0;font-size:.8125rem;color:var(--ink-soft);text-decoration:underline;text-underline-offset:3px}
+.post .acts button.warn{color:#A1422F}
 .replies{margin:10px -6px 0}
 .replies ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 /* .posts li가 이름과 글을 나란히 놓으므로, 답글은 이름 아래에 글이 오도록 따로 푼다 */
@@ -242,8 +236,12 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
 .posts .reply .meta{margin-bottom:6px}
 .posts .reply p{margin:0;font-family:var(--font-read);font-synthesis:none;font-size:var(--read);line-height:1.8;letter-spacing:-0.01em}
 .posts .reply p + p{margin-top:.9em}
-.posts .reply button.del{margin-top:6px}
+.posts .reply .acts{margin-top:6px}
 .replies form{margin-top:12px}
+.replies form.edit{margin-top:4px}
+.replies form.edit textarea{line-height:1.7;overflow:hidden}
+.replies form.edit .row{justify-content:flex-end;gap:8px}
+.posts .btn.plain{border-color:var(--ink-soft);color:var(--ink-soft)}
 .posts .btn{padding:0 18px;border:1px solid var(--leaf);font-size:.9375rem;color:var(--leaf);text-decoration:none}
 .replies textarea{min-height:64px}
 .together{margin:10px 0 0;font-size:.8125rem;color:var(--leaf);font-weight:500}
@@ -320,6 +318,11 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
 .install ol{margin:0 0 4px;padding-left:1.3em;font-size:.9375rem;line-height:1.7;word-break:keep-all}
 .install ol li+li{margin-top:2px}
 .install .solid{margin-top:4px}
+.top-card .install{margin:0 0 22px}
+.push-card .solid{width:100%;min-height:52px;font-size:1.0625rem}
+.push-card .hint{text-align:center}
+.push-card .msg:empty{display:none}
+.push-card .note-line{margin:0;font-size:.875rem;color:var(--ink-soft);word-break:keep-all}
 .install .row2{display:flex;justify-content:flex-end;margin-top:8px}
 .install .later{min-height:40px;padding:0 4px;border:0;background:none;font-size:.875rem;color:var(--ink-soft);text-decoration:underline;text-underline-offset:3px}
 .back{display:inline-flex;align-items:center;gap:6px;min-height:40px;margin-top:18px;padding:0;border:0;background:none;font-size:.875rem;color:var(--ink-soft)}
@@ -535,10 +538,13 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
   function setInstallState(o) {
     try { window.localStorage.setItem(INSTALL_KEY, JSON.stringify(o)); } catch (e) { /* ignore */ }
   }
+  var PUSH_GUIDE_AT = Date.parse('2027-01-01T17:30:00+09:00');
   function installCardWanted() {
     if (standalone()) { return false; }
     var st = installState();
     if (st.installed) { return false; }
+    // 알림 안내를 넣기 전에 '나중에'를 누른 교인에게도 알림 받는 순서를 한 번은 보여 준다.
+    if (isMember() && (ENV.kakao || ENV.ios) && st.later < PUSH_GUIDE_AT) { return true; }
     return !(st.later && Date.now() - st.later < 7 * 24 * 3600 * 1000);
   }
   window.addEventListener('beforeinstallprompt', function (ev) {
@@ -583,7 +589,8 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
       box.appendChild(steps([
         '공유 버튼(네모에서 화살표가 위로 나온 모양)을 누릅니다. 보이지 않으면 주소창 옆 ··· 버튼을 먼저 누르세요.',
         '목록을 내려 "홈 화면에 추가"를 누릅니다.',
-        '"웹 앱으로 열기"가 보이면 켜 둔 채로 "추가"를 누릅니다.'
+        '"웹 앱으로 열기"가 보이면 켜 둔 채로 "추가"를 누릅니다.',
+        '홈 화면에 생긴 "진숲 통독"을 열어 카카오로 로그인하고, 위쪽에 나오는 "알림 켜기"를 누릅니다.'
       ]));
       return;
     }
@@ -613,12 +620,13 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
     var head = el('div', 'head');
     var img = el('img'); img.src = 'icons/icon-192.png'; img.alt = '';
     var tx = el('div');
-    tx.appendChild(el('b', null, '앱으로 설치하기'));
-    tx.appendChild(el('span', null, ENV.mobile || ENV.kakao ? '홈 화면에 두면 날마다 앱처럼 바로 열 수 있습니다.' : '바탕 화면이나 작업 표시줄에 두고 날마다 앱처럼 바로 열 수 있습니다.'));
+    var forPush = withLater && isMember() && (ENV.kakao || ENV.ios);
+    tx.appendChild(el('b', null, forPush ? '앱으로 설치하고 알림 받기' : '앱으로 설치하기'));
+    tx.appendChild(el('span', null, forPush ? '홈 화면에 둔 앱에서 통독 소식과 나눔을 알림으로 받을 수 있습니다.' : ENV.mobile || ENV.kakao ? '홈 화면에 두면 날마다 앱처럼 바로 열 수 있습니다.' : '바탕 화면이나 작업 표시줄에 두고 날마다 앱처럼 바로 열 수 있습니다.'));
     head.appendChild(img); head.appendChild(tx);
     box.appendChild(head);
     installBody(box);
-    if (!ENV.kakao) {
+    if (!ENV.kakao && !ENV.ios) {
       box.appendChild(el('p', 'hint', '설치한 앱을 처음 열 때 카카오 로그인을 한 번 더 해야 할 수 있습니다.'));
     }
     if (withLater) {
@@ -1327,6 +1335,7 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
 
   /* ---------- shared posts ---------- */
   var openReplies = {};
+  var editReply = {}; // 고치고 있는 답글: 번호와 적던 글
   var pendingFocus = null; // 알림이나 질문 모아 보기에서 연 질문 번호
   function timeOf(ts) {
     var d = new Date(ts);
@@ -1365,7 +1374,7 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
   }
   function loadPosts(day) {
     return sb.from('posts')
-      .select('id,user_id,kind,body,verse,created_at,members(name),replies(id,user_id,body,created_at,members(name))')
+      .select('id,user_id,kind,body,verse,created_at,members(name),replies(id,user_id,body,created_at,edited_at,members(name))')
       .eq('day', day).order('created_at', { ascending: true })
       .then(function (r) { if (r.error) { throw r.error; } return r.data || []; });
   }
@@ -1390,6 +1399,55 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
         lists[kind].appendChild(el('li', 'empty', '글을 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.'));
       });
     });
+  }
+  // 답글 한 칸. 내가 쓴 답글은 '고치기'를 누르면 그 자리에서 글상자로 바뀐다.
+  function drawReply(ri, rm, r, focus) {
+    var mine = r.user_id === myId();
+    ri.textContent = ''; ri.appendChild(rm);
+    if (mine && editReply[r.id] != null) { ri.appendChild(replyEditor(ri, rm, r, focus)); return; }
+    r.body.trim().split(/\n\s*\n/).forEach(function (t) { ri.appendChild(el('p', null, t)); });
+    if (!mine && !isAdmin()) { return; }
+    var acts = el('div', 'acts');
+    if (mine) {
+      var eb = el('button', null, '고치기'); eb.type = 'button';
+      eb.addEventListener('click', function () { editReply[r.id] = r.body; drawReply(ri, rm, r, true); });
+      acts.appendChild(eb);
+      if (focus) { setTimeout(function () { eb.focus(); }, 0); }
+    }
+    var rd = el('button'); rd.type = 'button';
+    twoStepDelete(rd, '지우기', function () {
+      sb.from('replies').delete().eq('id', r.id).then(function () { refreshPosts(); });
+    });
+    acts.appendChild(rd); ri.appendChild(acts);
+  }
+  function replyEditor(ri, rm, r, focus) {
+    var form = el('form', 'edit'), id = 'edit-reply-' + r.id;
+    var lab = el('label', 'sr', '답글 고치기'); lab.htmlFor = id;
+    var ta = el('textarea'); ta.id = id; ta.maxLength = 1000; ta.value = editReply[r.id];
+    var row = el('div', 'row');
+    var cancel = el('button', 'btn plain', '그만두기'); cancel.type = 'button';
+    var ok = el('button', 'btn', '고친 글 저장'); ok.type = 'submit';
+    var msg = el('p', 'msg'); msg.setAttribute('role', 'status');
+    row.appendChild(cancel); row.appendChild(ok);
+    form.appendChild(lab); form.appendChild(ta); form.appendChild(row); form.appendChild(msg);
+    function fit() { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 2) + 'px'; }
+    ta.addEventListener('input', function () { editReply[r.id] = ta.value; fit(); });
+    cancel.addEventListener('click', function () { delete editReply[r.id]; drawReply(ri, rm, r, true); });
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var v = ta.value.trim();
+      if (!v) { msg.textContent = '답글을 적어 주세요.'; ta.focus(); return; }
+      if (v === r.body.trim()) { delete editReply[r.id]; drawReply(ri, rm, r, true); return; }
+      ok.disabled = true; msg.textContent = '';
+      function fail() { ok.disabled = false; msg.textContent = '고치지 못했습니다. 잠시 뒤 다시 시도해 주세요.'; }
+      sb.from('replies').update({ body: v }).eq('id', r.id).select('id').then(function (res) {
+        // 지워졌거나 내 글이 아니면 서버가 한 줄도 바꾸지 않는다.
+        if (res.error || !res.data || !res.data.length) { fail(); return; }
+        delete editReply[r.id]; refreshPosts();
+      }, fail);
+    });
+    setTimeout(function () { fit(); if (focus) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }, 0);
+    return form;
   }
   function drawPosts(listEl, kind, posts) {
     listEl.textContent = '';
@@ -1433,16 +1491,8 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
         var ri = el('li', 'reply');
         var rm = el('div', 'meta');
         rm.appendChild(el('b', null, r.members ? r.members.name : '알 수 없음'));
-        rm.appendChild(el('span', null, timeOf(r.created_at)));
-        ri.appendChild(rm);
-        r.body.trim().split(/\n\s*\n/).forEach(function (t) { ri.appendChild(el('p', null, t)); });
-        if (r.user_id === myId() || isAdmin()) {
-          var rd = el('button', 'del'); rd.type = 'button';
-          twoStepDelete(rd, '지우기', function () {
-            sb.from('replies').delete().eq('id', r.id).then(function () { refreshPosts(); });
-          });
-          ri.appendChild(rd);
-        }
+        rm.appendChild(el('span', null, timeOf(r.created_at) + (r.edited_at ? ', 고침' : '')));
+        drawReply(ri, rm, r);
         ul.appendChild(ri);
       });
       box.appendChild(ul);
@@ -1835,9 +1885,9 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
     return currentSub().then(function (sub) {
       if (!sub) { return { on: false }; }
       return sb.rpc('my_push', { p_endpoint: sub.endpoint }).then(function (r) {
-        return !r.error && r.data && r.data.on ? r.data : { on: false };
+        return r.error ? { on: false, unknown: true } : (r.data && r.data.on ? r.data : { on: false });
       });
-    }).catch(function () { return { on: false }; });
+    }).catch(function () { return { on: false, unknown: true }; });
   }
   function savePush(sub, share, question) {
     var j = sub.toJSON();
@@ -1861,8 +1911,8 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
 
   // 내 정보: 나눔과 질문 알림 (교인 누구나)
   function pushSettings() {
-    var s = section('write', '나눔과 질문 알림');
-    var lead = el('p', 'hint', '교인이 나눔이나 질문을 남기면 이 기기로 알림이 옵니다. 알림을 누르면 그 글이 있는 날로 바로 갑니다. 내가 쓴 글은 알림이 오지 않고, 비용은 들지 않습니다.');
+    var s = section('write', '알림');
+    var lead = el('p', 'hint', '교회가 보내는 통독 소식과 교인이 남긴 나눔, 질문을 이 기기에서 알림으로 받습니다. 알림을 누르면 그날 화면이 바로 열립니다. 내가 쓴 글은 알림이 오지 않고, 비용은 들지 않습니다.');
     lead.style.marginTop = '0';
     s.appendChild(lead);
     var msg = el('p', 'msg'); msg.setAttribute('role', 'status');
@@ -1907,7 +1957,7 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
         return savePush(sub, cbShare.checked, cbQuestion.checked);
       }).then(function () {
         say(!cbShare.checked && !cbQuestion.checked
-          ? '나눔과 질문 알림을 모두 껐습니다. 이 기기로는 알림이 오지 않습니다.'
+          ? '나눔과 질문 알림을 모두 껐습니다. 이제 교회가 보내는 통독 소식만 옵니다.'
           : '받을 알림을 바꾸었습니다.', true);
       }).catch(function () { say('바꾸지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); });
     }
@@ -1924,8 +1974,8 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
         return;
       }
       enablePush(cbShare.checked, cbQuestion.checked).then(function () {
-        on = true; mem.pushAsked = true; save(); draw();
-        say('이 기기에서 나눔과 질문 알림을 받습니다. 시험 알림으로 한 번 확인해 보세요.', true);
+        on = true; draw();
+        say('이 기기에서 알림을 받습니다. 시험 알림으로 한 번 확인해 보세요.', true);
       }).catch(function (e) { draw(); say(pushFailText(e)); });
     });
     testBtn.addEventListener('click', function () {
@@ -1947,36 +1997,85 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
     return s;
   }
 
-  // 읽는 화면: 알림을 아직 켜지 않은 교인에게 한 번만 권한다
-  function pushInvite(sec) {
-    if (!pushSupported() || mem.pushAsked) { return; }
-    if (Notification.permission === 'denied') { return; }
-    var day = current;
+  /* ---------- 첫 화면 위쪽 안내 ----------
+     알림을 켜지 않은 교인에게는 '알림 켜기'를, 아이폰 사파리나 카카오톡처럼 여기서 알림을 켤 수 없는
+     화면에는 홈 화면에 추가하는 순서를 보여 준다. 한 번에 하나만 보인다.
+     '나중에'를 누르면 사흘 뒤에, 또 누르면 이레 뒤에 다시 권하고, 세 번째부터는 권하지 않는다. */
+  var PUSH_ASK_KEY = 'jinsup-tongdok-push-ask';
+  function pushAskState() {
+    try { return JSON.parse(window.localStorage.getItem(PUSH_ASK_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function pushCardWanted() {
+    if (!isMember() || !pushSupported() || ENV.kakao || (ENV.ios && !standalone())) { return false; }
+    var st = pushAskState(), n = st.count || 0;
+    if (n >= 3) { return false; }
+    return !(st.later && Date.now() - st.later < (n > 1 ? 7 : 3) * 24 * 3600 * 1000);
+  }
+  function topCard(hero) {
+    var slot = el('div', 'top-card'); hero.appendChild(slot);
+    function showInstall() { if (installCardWanted()) { slot.appendChild(installCard(true)); } }
+    if (!pushCardWanted()) { showInstall(); return; }
+    // 허락을 받지 않은 기기는 알림이 켜져 있을 수 없으니 곧바로 보여 준다.
+    if (Notification.permission !== 'granted') { slot.appendChild(pushCard()); return; }
     pushState().then(function (st) {
-      if (st.on || day !== current || !sec.isConnected) { return; }
-      var card = el('div', 'push-ask'); card.id = 'pushAsk';
-      var p = el('p', null, '교인들이 나눔이나 질문을 남기면 알림으로 받아 보시겠어요?');
-      var row = el('div', 'row2');
-      var yes = el('button', 'btn solid', '알림 켜기'); yes.type = 'button';
-      var no = el('button', 'btn', '괜찮아요'); no.type = 'button';
-      var msg = el('p', 'msg'); msg.setAttribute('role', 'status');
-      row.appendChild(yes); row.appendChild(no);
-      card.appendChild(p); card.appendChild(row); card.appendChild(msg);
-      var label = sec.querySelector('h2');
-      sec.insertBefore(card, label ? label.nextSibling : sec.firstChild);
-      function done(text) {
-        mem.pushAsked = true; save();
-        card.textContent = '';
-        card.appendChild(el('p', 'note-line', text));
-      }
-      yes.addEventListener('click', function () {
-        yes.disabled = true; no.disabled = true; msg.textContent = '';
-        enablePush(true, true).then(function () {
-          done('알림을 켰습니다. 받을 알림은 오른쪽 위 내 정보에서 고를 수 있습니다.');
-        }).catch(function (e) { yes.disabled = false; no.disabled = false; msg.textContent = pushFailText(e); });
-      });
-      no.addEventListener('click', function () { done('알림은 오른쪽 위 내 정보에서 언제든 켤 수 있습니다.'); });
+      if (!slot.isConnected) { return; }
+      if (st.on || st.unknown) { showInstall(); } else { slot.appendChild(pushCard()); }
     });
+  }
+  function pushCard() {
+    var box = el('div', 'install push-card'); box.id = 'pushAsk';
+    var msg = el('p', 'msg'); msg.setAttribute('role', 'status');
+    function head(title, text) {
+      var h = el('div', 'head'), img = el('img'), tx = el('div');
+      img.src = 'icons/icon-192.png'; img.alt = '';
+      tx.appendChild(el('b', null, title)); tx.appendChild(el('span', null, text));
+      h.appendChild(img); h.appendChild(tx); box.appendChild(h);
+    }
+    function laterRow() {
+      var row = el('div', 'row2'), later = el('button', 'later', '나중에'); later.type = 'button';
+      later.addEventListener('click', function () {
+        var st = pushAskState();
+        try { window.localStorage.setItem(PUSH_ASK_KEY, JSON.stringify({ later: Date.now(), count: (st.count || 0) + 1 })); } catch (e) { /* ignore */ }
+        box.textContent = '';
+        box.appendChild(el('p', 'note-line', "알림은 오른쪽 위 사람 모양을 누르면 언제든 켤 수 있습니다."));
+      });
+      row.appendChild(later); box.appendChild(row);
+    }
+    function enableBtn(text) {
+      var b = el('button', 'solid', text); b.type = 'button';
+      b.addEventListener('click', function () {
+        var wasDenied = Notification.permission === 'denied';
+        b.disabled = true; msg.textContent = '';
+        enablePush(true, true).then(function () {
+          box.textContent = '';
+          head('알림을 켰습니다', '받을 알림은 오른쪽 위 사람 모양을 눌러 고를 수 있습니다.');
+        }).catch(function (e) {
+          if (e && e.message === 'perm' && Notification.permission === 'denied') { blocked(wasDenied); return; }
+          b.disabled = false;
+          msg.textContent = e && e.message === 'perm' ? "알림이 아직 켜지지 않았습니다. 다시 눌러 '허용'을 골라 주세요." : pushFailText(e);
+        });
+      });
+      return b;
+    }
+    // 알림을 막아 둔 기기에서는 허락 창이 다시 뜨지 않으므로 휴대폰 설정으로 안내한다.
+    function blocked(again) {
+      box.textContent = ''; msg.textContent = again ? '아직 알림이 막혀 있습니다. 설정을 한 번 더 살펴봐 주세요.' : '';
+      head('알림이 막혀 있습니다', '설정에서 한 번만 풀어 주시면 됩니다.');
+      if (ENV.ios) {
+        box.appendChild(steps(["휴대폰의 '설정' 앱을 열고 '알림'을 누릅니다.", "목록에서 '진숲 통독'을 찾아 '알림 허용'을 켭니다.", '이 앱으로 돌아와 아래 버튼을 누릅니다.']));
+      } else if (ENV.android && standalone()) {
+        box.appendChild(steps(["휴대폰의 '설정' 앱을 열고 '알림'에서 앱 알림 목록을 엽니다.", "목록에서 '진숲 통독'을 찾아 알림을 켭니다.", '이 앱으로 돌아와 아래 버튼을 누릅니다.']));
+      } else {
+        box.appendChild(el('p', 'lead', '지금 쓰는 브라우저의 사이트 설정에서 이 사이트의 알림을 허용한 뒤 아래 버튼을 눌러 주세요.'));
+      }
+      box.appendChild(enableBtn('설정을 바꿨어요')); box.appendChild(msg); laterRow();
+    }
+    if (Notification.permission === 'denied') { blocked(); return box; }
+    head('알림을 켜 주세요', '교회가 보내는 통독 소식과 교우들의 나눔, 질문을 휴대폰 알림으로 받습니다.');
+    box.appendChild(enableBtn('알림 켜기'));
+    box.appendChild(el('p', 'hint', Notification.permission === 'granted' ? '누르면 바로 켜집니다.' : "누른 다음 휴대폰이 물으면 '허용'을 눌러 주세요."));
+    box.appendChild(msg); laterRow();
+    return box;
   }
 
   /* ---------- BibleProject videos ----------
@@ -2024,7 +2123,7 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
     main.textContent = '';
 
     var hero = el('section', 'hero');
-    if (installCardWanted()) { hero.appendChild(installCard(true)); hero.lastChild.style.margin = '0 0 22px'; }
+    topCard(hero);
     hero.appendChild(el('p', 'section-name', day.section));
     hero.appendChild(el('h1', null, day.ref));
     var pr = el('div', 'progress');
@@ -2147,7 +2246,6 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
     if (isMember()) {
       var shareSec = postArea('share', '한 줄 나눔', '오늘 읽으며 마음에 남은 것을 적어 주세요', '나눔 남기기');
       main.appendChild(shareSec);
-      pushInvite(shareSec);
       main.appendChild(postArea('question', '궁금한 것 묻기', '본문을 읽다가 궁금한 점을 적어 주세요', '질문 남기기'));
       refreshPosts();
       showTogether();
