@@ -1384,19 +1384,24 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
   }
   // 좋아요는 따로 읽는다. 읽지 못하면 단추만 감추고 글은 그대로 보여 준다.
   function loadLikes(rows) {
-    if (!rows.length) { return rows; }
-    return sb.from('likes').select('post_id,user_id').in('post_id', rows.map(function (p) { return p.id; }))
+    var replies = [];
+    rows.forEach(function (p) { replies = replies.concat(p.replies || []); });
+    return Promise.all([countLikes(rows, 'likes', 'post_id'), countLikes(replies, 'reply_likes', 'reply_id')])
+      .then(function () { return rows; });
+  }
+  function countLikes(items, table, key) {
+    if (!items.length) { return Promise.resolve(); }
+    return sb.from(table).select(key + ',user_id').in(key, items.map(function (x) { return x.id; }))
       .then(function (r) {
-        if (r.error) { return rows; }
-        rows.forEach(function (p) {
-          var who = (r.data || []).filter(function (k) { return k.post_id === p.id; });
-          p.likes = who.length; p.liked = who.some(function (k) { return k.user_id === myId(); });
+        if (r.error) { return; }
+        items.forEach(function (x) {
+          var who = (r.data || []).filter(function (k) { return k[key] === x.id; });
+          x.likes = who.length; x.liked = who.some(function (k) { return k.user_id === myId(); });
         });
-        return rows;
-      }, function () { return rows; });
+      }, function () {});
   }
   var HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.1A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.7C19.5 15.4 12 20 12 20z"/></svg>';
-  function likeButton(p) {
+  function likeButton(p, table, key) {
     var b = el('button', 'like'), t = el('span'); b.type = 'button'; b.innerHTML = HEART; b.appendChild(t);
     var busy = false;
     function draw() {
@@ -1407,7 +1412,8 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
     b.addEventListener('click', function () {
       if (busy) { return; }
       busy = true; flip();
-      (p.liked ? sb.from('likes').insert({ post_id: p.id }) : sb.from('likes').delete().eq('post_id', p.id).eq('user_id', myId()))
+      var row = {}; row[key] = p.id;
+      (p.liked ? sb.from(table).insert(row) : sb.from(table).delete().eq(key, p.id).eq('user_id', myId()))
         // 다른 기기에서 이미 누른 글이면(23505) 누른 것으로 둔다.
         .then(function (r) { busy = false; if (r.error && r.error.code !== '23505') { flip(); } }, function () { busy = false; flip(); });
     });
@@ -1441,8 +1447,9 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
     ri.textContent = ''; ri.appendChild(rm);
     if (mine && editReply[r.id] != null) { ri.appendChild(replyEditor(ri, rm, r, focus)); return; }
     r.body.trim().split(/\n\s*\n/).forEach(function (t) { ri.appendChild(el('p', null, t)); });
-    if (!mine && !isAdmin()) { return; }
     var acts = el('div', 'acts');
+    if (r.likes != null) { acts.appendChild(likeButton(r, 'reply_likes', 'reply_id')); }
+    if (!mine && !isAdmin()) { if (acts.firstChild) { ri.appendChild(acts); } return; }
     if (mine) {
       var eb = el('button', null, '고치기'); eb.type = 'button';
       eb.addEventListener('click', function () { editReply[r.id] = r.body; drawReply(ri, rm, r, true); });
@@ -1505,7 +1512,7 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
       li.appendChild(el('p', 'body', p.body));
       var replies = (p.replies || []).slice().sort(function (a, b) { return a.created_at < b.created_at ? -1 : 1; });
       var acts = el('div', 'acts');
-      if (p.likes != null) { acts.appendChild(likeButton(p)); }
+      if (p.likes != null) { acts.appendChild(likeButton(p, 'likes', 'post_id')); }
       var rb = el('button', null, '답글 달기'); rb.type = 'button';
       acts.appendChild(rb);
       if (p.user_id === myId() || isAdmin()) {
