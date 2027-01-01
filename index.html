@@ -1334,7 +1334,7 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
   }
 
   /* ---------- shared posts ---------- */
-  var openReplies = {};
+  var openReplies = {}; // 답글 적는 칸을 열어 둔 글
   var editReply = {}; // 고치고 있는 답글: 번호와 적던 글
   var pendingFocus = null; // 알림이나 질문 모아 보기에서 연 질문 번호
   function timeOf(ts) {
@@ -1470,7 +1470,7 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
       li.appendChild(el('p', 'body', p.body));
       var replies = (p.replies || []).slice().sort(function (a, b) { return a.created_at < b.created_at ? -1 : 1; });
       var acts = el('div', 'acts');
-      var rb = el('button', null, replies.length ? '답글 ' + replies.length : '답글 달기'); rb.type = 'button';
+      var rb = el('button', null, '답글 달기'); rb.type = 'button';
       acts.appendChild(rb);
       if (p.user_id === myId() || isAdmin()) {
         var db = el('button'); db.type = 'button';
@@ -1480,12 +1480,8 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
         acts.appendChild(db);
       }
       li.appendChild(acts);
-      var box = el('div', 'replies'); box.hidden = !openReplies[p.id];
-      rb.setAttribute('aria-expanded', String(!box.hidden));
-      rb.addEventListener('click', function () {
-        box.hidden = !box.hidden; openReplies[p.id] = !box.hidden;
-        rb.setAttribute('aria-expanded', String(!box.hidden));
-      });
+      // 답글은 늘 보이고, 답글을 적는 칸만 '답글 달기'를 누르면 열린다.
+      var box = el('div', 'replies');
       var ul = el('ul');
       replies.forEach(function (r) {
         var ri = el('li', 'reply');
@@ -1495,14 +1491,23 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
         drawReply(ri, rm, r);
         ul.appendChild(ri);
       });
-      box.appendChild(ul);
-      box.appendChild(textForm('reply-' + p.id, '답글', '답글을 적어 주세요', '답글 남기기', function (v) {
+      if (replies.length) { box.appendChild(ul); }
+      var rf = textForm('reply-' + p.id, '답글', '답글을 적어 주세요', '답글 남기기', function (v) {
         return sb.from('replies').insert({ post_id: p.id, body: v }).then(function (r) {
           if (r.error) { return false; }
-          openReplies[p.id] = true; refreshPosts(); return true;
+          delete openReplies[p.id]; refreshPosts(); return true;
         });
-      }));
-      li.appendChild(box);
+      });
+      function showForm(open) {
+        rf.hidden = !open; box.hidden = !open && !replies.length;
+        rb.textContent = open ? '답글 접기' : '답글 달기'; rb.setAttribute('aria-expanded', String(open));
+      }
+      showForm(!!openReplies[p.id]);
+      rb.addEventListener('click', function () {
+        openReplies[p.id] = rf.hidden; showForm(rf.hidden);
+        if (!rf.hidden) { rf.querySelector('textarea').focus(); }
+      });
+      box.appendChild(rf); li.appendChild(box);
       listEl.appendChild(li);
     });
   }
@@ -2340,7 +2345,7 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
     var today = iso(new Date());
     var qm = /[?&]q=(\d+)/.exec(window.location.search || '');
     if (qm) {
-      pendingFocus = Number(qm[1]); openReplies[pendingFocus] = true;
+      pendingFocus = Number(qm[1]);
       try { window.history.replaceState(null, '', window.location.pathname + window.location.hash); } catch (e) { /* ignore */ }
     }
     var first = returnDay() || fromHash() || (byDate[today] ? today : order[0]);
@@ -2368,7 +2373,7 @@ button.ext-link{width:100%;font-family:inherit;text-align:left;cursor:pointer}
       var q = /[?&]q=(\d+)/.exec(u.search), m = /^#d-(\d\d)(\d\d)$/.exec(u.hash);
       var day = m ? '2027-' + m[1] + '-' + m[2] : null;
       closeLectio();
-      if (q) { pendingFocus = Number(q[1]); openReplies[pendingFocus] = true; }
+      if (q) { pendingFocus = Number(q[1]); }
       if (day && byDate[day]) { go(day); }
     });
   }
